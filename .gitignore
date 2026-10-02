@@ -1,0 +1,50 @@
+
+# ==========================================
+# Operating System Files
+# ==========================================
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Ehthumbs.db
+
+# ==========================================
+# Common Editors & IDEs
+# ==========================================
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+# ==========================================
+# Secrets and Environment Variables
+# ==========================================
+.env
+.env.*
+.env.local
+.env.*.local
+
+# But ALWAYS track the template/example file so your team knows what keys to use!
+!.env.example
+
+# ==========================================
+# Log files and diagnostics
+# ==========================================
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ==========================================
+# Common Build / Dependency Baselines
+# ==========================================
+dist/
+build/
+out/
+node_modules/
+venv/
+.venv/
+__pycache__/

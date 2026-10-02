@@ -1,0 +1,100 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;600&family=Fira+Code:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #0a0806;
+    color: #E8D5A3;
+    overflow: hidden;
+    font-family: 'Inter', sans-serif;
+  }
+}
+
+/* Egyptian geometric background */
+.egypt-grid {
+  background-image:
+    linear-gradient(rgba(212,175,55,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212,175,55,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Gold glow border utility */
+.gold-border {
+  border-color: rgba(212,175,55,0.3);
+  box-shadow: 0 0 12px rgba(212,175,55,0.08), inset 0 0 12px rgba(212,175,55,0.04);
+}
+
+/* Gold shimmer text */
+.gold-text {
+  background: linear-gradient(135deg, #C9A84C, #F0C040, #D4AF37, #C9A84C);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Egyptian divider */
+.egypt-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(212,175,55,0.4), transparent);
+  margin: 0.5rem 0;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: #0a0806; }
+::-webkit-scrollbar-thumb {
+  background: rgba(212,175,55,0.3);
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(212,175,55,0.6);
+}
+
+/* Epistemic badges - Egyptian edition */
+.badge-verified {
+  background: rgba(212,175,55,0.12);
+  color: #D4AF37;
+  border: 1px solid rgba(212,175,55,0.35);
+}
+.badge-inferred {
+  background: rgba(124,58,237,0.15);
+  color: #c084fc;
+  border: 1px solid rgba(124,58,237,0.3);
+}
+.badge-hypothesis {
+  background: rgba(180,83,9,0.15);
+  color: #fbbf24;
+  border: 1px solid rgba(180,83,9,0.3);
+}
+.badge-speculation {
+  background: rgba(190,18,60,0.15);
+  color: #fb7185;
+  border: 1px solid rgba(190,18,60,0.3);
+}
+
+/* Fade in animation */
+.animate-fade-in {
+  animation: fadeIn 0.4s ease;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Egyptian panel style */
+.egypt-panel {
+  background: #130a24;
+  border: 1px solid rgba(212,175,55,0.2);
+  box-shadow: 0 4px 24px rgba(0,0,0,0.5), 0 0 0 1px rgba(212,175,55,0.05);
+}
+
+/* Glowing select/focus for inputs */
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: rgba(212,175,55,0.5) !important;
+  box-shadow: 0 0 0 2px rgba(212,175,55,0.1);
+}

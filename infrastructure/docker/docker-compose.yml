@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  # Knowledge Graph Database (Neo4j Community Edition)
+  neo4j:
+    image: neo4j:5.18-community
+    container_name: horus-neo4j
+    ports:
+      - "7474:7474" # HTTP Browser
+      - "7687:7687" # Bolt protocol
+    environment:
+      - NEO4J_AUTH=neo4j/scientific_history
+      - NEO4J_PLUGINS=["apoc", "graph-data-science"]
+    volumes:
+      - neo4j_data:/data
+    restart: unless-stopped
+
+  # Relational Store for Profiles, Sessions, Notes & Hypotheses
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: horus-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=horus
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  # Horus FastAPI Backend
+  api:
+    build:
+      context: ../../
+      dockerfile: apps/api/Dockerfile
+    container_name: horus-api
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/horus
+      - GRAPH_ENGINE=neo4j
+      - NEO4J_URI=bolt://neo4j:7687
+      - NEO4J_USERNAME=neo4j
+      - NEO4J_PASSWORD=scientific_history
+    depends_on:
+      - neo4j
+      - postgres
+
+  # Horus Web Workstation (Vite / React)
+  web:
+    build:
+      context: ../../apps/web
+      dockerfile: Dockerfile
+    container_name: horus-web
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  neo4j_data:
+  postgres_data:
