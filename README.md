@@ -1,4 +1,4 @@
-# Horus Library — "JARVIS for Scientific History"
+# Horus Library :JARVIS for Scientific History !
 ### An Agentic AI Research Knowledge Graph
 
 > **"DO NOT BUILD A PAPER DATABASE.  
