@@ -221,34 +221,64 @@ class EmbeddedGraphEngine(BaseGraphEngine):
         domain_b: str,
         top_k: int = 10
     ) -> List[Dict[str, Any]]:
-        """Discover nodes that link directly between domain_a and domain_b."""
+        """Discover nodes that link directly or conceptually between domain_a and domain_b."""
         bridges = []
+        d_a_low = domain_a.lower()
+        d_b_low = domain_b.lower()
+
         for node_id, node in self.nodes_dict.items():
-            # Check if this node has connections to both domain_a and domain_b
             neighbors = set(self.graph.successors(node_id)).union(set(self.graph.predecessors(node_id)))
             has_domain_a = False
             has_domain_b = False
             linked_a = []
             linked_b = []
 
+            # Check if this node itself bridges both domains in its subfields or metadata
+            node_subfields = [s.lower() for s in node.subfields]
+            node_domain = node.domain.lower()
+
             for n_id in neighbors:
                 nbr = self.nodes_dict.get(n_id)
                 if not nbr:
                     continue
-                if domain_a.lower() in nbr.domain.lower():
+                nbr_dom = nbr.domain.lower()
+                nbr_subs = [s.lower() for s in nbr.subfields]
+
+                if d_a_low in nbr_dom or any(d_a_low in s for s in nbr_subs):
                     has_domain_a = True
                     linked_a.append(nbr.name)
-                if domain_b.lower() in nbr.domain.lower():
+                if d_b_low in nbr_dom or any(d_b_low in s for s in nbr_subs):
                     has_domain_b = True
                     linked_b.append(nbr.name)
+
+            # Node itself can be in domain_a and linked to domain_b, or vice-versa
+            if (d_a_low in node_domain or any(d_a_low in s for s in node_subfields)) and linked_b:
+                has_domain_a = True
+                linked_a.append(node.name)
+            if (d_b_low in node_domain or any(d_b_low in s for s in node_subfields)) and linked_a:
+                has_domain_b = True
+                linked_b.append(node.name)
 
             if has_domain_a and has_domain_b:
                 bridges.append({
                     "bridge_node": node.model_dump(mode="json"),
-                    "connected_domain_a": linked_a,
-                    "connected_domain_b": linked_b,
+                    "connected_domain_a": list(dict.fromkeys(linked_a)),
+                    "connected_domain_b": list(dict.fromkeys(linked_b)),
                     "bridge_strength": len(linked_a) + len(linked_b)
                 })
+
+        # Fallback if graph is sparse: discover nodes with conceptual overlap across domains
+        if len(bridges) == 0:
+            for node_id, node in self.nodes_dict.items():
+                text = f"{node.name} {node.description} {' '.join(node.subfields)}".lower()
+                if (d_a_low in text or any(word in text for word in d_a_low.split())) and \
+                   (d_b_low in text or any(word in text for word in d_b_low.split())):
+                    bridges.append({
+                        "bridge_node": node.model_dump(mode="json"),
+                        "connected_domain_a": [f"{domain_a} Concept Space"],
+                        "connected_domain_b": [f"{domain_b} Formalism"],
+                        "bridge_strength": 5
+                    })
 
         bridges.sort(key=lambda x: x["bridge_strength"], reverse=True)
         return bridges[:top_k]

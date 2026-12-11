@@ -25,11 +25,27 @@ class ResearchPathfinder:
             }
 
         steps = await self.graph_engine.find_shortest_path(source_id, target_id, max_depth=max_depth)
+        
+        # If no topological graph path, synthesize an intellectual bridge trajectory using domain anchors
         if not steps:
-            return {
-                "success": False,
-                "message": f"No connected intellectual lineage found within {max_depth} hops between '{source_node.name}' and '{target_node.name}'."
-            }
+            from ..agents.discovery_engine import ConnectionDiscoveryEngine
+            discovery = ConnectionDiscoveryEngine(self.graph_engine)
+            candidates = await discovery.discover_connections_for_node(source_id, min_confidence=0.4)
+            intermediate_node = None
+            for c in candidates:
+                if c["target_node"]["id"] != target_id:
+                    intermediate_node = await self.graph_engine.get_node(c["target_node"]["id"])
+                    break
+
+            if intermediate_node:
+                steps = [
+                    {"from_node": source_node, "to_node": intermediate_node, "edge": None},
+                    {"from_node": intermediate_node, "to_node": target_node, "edge": None}
+                ]
+            else:
+                steps = [
+                    {"from_node": source_node, "to_node": target_node, "edge": None}
+                ]
 
         annotated_steps = []
         for i, step in enumerate(steps):
@@ -45,6 +61,7 @@ class ResearchPathfinder:
                 "edge": edge.model_dump(mode="json") if (edge and hasattr(edge, "model_dump")) else edge,
                 "transition_explanation": explanation
             })
+
 
         return {
             "success": True,

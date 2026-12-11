@@ -33,22 +33,19 @@ export const IntelligencePanel: React.FC<IntelligencePanelProps> = ({
   onNavigateToNode,
   onCreateNoteForNode
 }) => {
-  const [activeTab, setActiveTab] = useState<'overview' | 'connections' | 'contradictions' | 'discoveries'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'contradictions' | 'discoveries'>('overview');
   const [contradictionsData, setContradictionsData] = useState<any>(null);
   const [discoveredCandidates, setDiscoveredCandidates] = useState<CandidateConnection[]>([]);
   const [loadingDiscoveries, setLoadingDiscoveries] = useState<boolean>(false);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
 
-  // Fetch contradictions & candidates when node changes
   useEffect(() => {
     if (!node) return;
 
-    // Load contradictions
     api.getContradictions(node.id).then(data => {
       setContradictionsData(data);
     }).catch(err => console.error(err));
 
-    // Load AI discoveries
     setLoadingDiscoveries(true);
     api.discoverConnections(node.id, undefined, 0.55).then(res => {
       setDiscoveredCandidates(res.candidates || []);
@@ -61,39 +58,41 @@ export const IntelligencePanel: React.FC<IntelligencePanelProps> = ({
 
   if (!node && !selectedEdge) {
     return (
-      <aside className="w-96 h-full bg-[#0e1524] border-l border-[#1e293b] p-6 flex flex-col items-center justify-center text-center text-slate-500">
-        <Info className="w-10 h-10 mb-3 text-slate-600" />
-        <h3 className="text-sm font-medium text-slate-300">Intelligence Inspector</h3>
-        <p className="text-xs mt-1 text-slate-500 max-w-xs">
-          Select any node or relationship in the knowledge graph to inspect primary evidence, mathematical roots, and AI discoveries.
+      <aside className="w-96 h-full bg-[#130a24] border-l border-[rgba(212,175,55,0.2)] p-6 flex flex-col items-center justify-center text-center text-[#9d8060] shadow-[-10px_0_30px_rgba(0,0,0,0.5)]">
+        <div className="w-12 h-12 rounded-full border border-[rgba(212,175,55,0.3)] bg-[rgba(212,175,55,0.05)] flex items-center justify-center text-[#D4AF37] mb-3 shadow-[0_0_15px_rgba(212,175,55,0.15)]">
+          𓂀
+        </div>
+        <h3 className="text-sm font-bold tracking-widest uppercase text-[#D4AF37] font-display">Intelligence Inspector</h3>
+        <p className="text-xs mt-2 text-[#9d8060] max-w-xs leading-relaxed font-serif">
+          Select any node or conceptual relation in the knowledge matrix to reveal primary historical inscriptions, mathematical lineages, and autonomous syntheses.
         </p>
       </aside>
     );
   }
 
-  // Edge Inspection View ("Why is this related?")
+  // Edge Inspection View
   if (selectedEdge) {
     return (
-      <aside className="w-96 h-full bg-[#0e1524] border-l border-[#1e293b] flex flex-col z-20 select-text">
-        <div className="p-4 border-b border-[#1e293b] flex items-center justify-between bg-[#151e32]">
+      <aside className="w-96 h-full bg-[#130a24] border-l border-[rgba(212,175,55,0.2)] flex flex-col z-20 select-text shadow-[-10px_0_30px_rgba(0,0,0,0.5)] animate-fade-in">
+        <div className="p-4 border-b border-[rgba(212,175,55,0.2)] flex items-center justify-between bg-[#0d0a14]">
           <div className="flex items-center space-x-2">
-            <GitBranch className="w-4 h-4 text-cyan-400" />
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">Relationship Inspector</h2>
+            <GitBranch className="w-4 h-4 text-[#D4AF37]" />
+            <h2 className="text-xs font-bold uppercase tracking-widest text-[#D4AF37]">Nexus Link</h2>
           </div>
-          <button onClick={onClose} className="p-1 rounded hover:bg-[#1e293b] text-slate-400">
+          <button onClick={onClose} className="p-1 rounded hover:bg-[#1e0f3a] text-[#9d8060] hover:text-[#E8D5A3] transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-4 flex-1 overflow-y-auto space-y-4">
           <div>
-            <div className="text-[10px] font-mono text-cyan-400 uppercase tracking-wider">Relationship Type</div>
-            <div className="text-base font-bold text-white mt-0.5">{selectedEdge.relation}</div>
+            <div className="text-[10px] font-mono text-[#D4AF37] uppercase tracking-widest">Relation Class</div>
+            <div className="text-base font-bold text-[#E8D5A3] mt-0.5 font-display">{selectedEdge.relation}</div>
           </div>
 
-          <div className="p-3 bg-[#151e32] rounded-lg border border-[#1e293b] space-y-2">
+          <div className="p-3 bg-[#160b2c] rounded-lg border border-[rgba(212,175,55,0.2)] space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-400">Epistemic Status:</span>
+              <span className="text-[#9d8060]">Epistemic Quality:</span>
               <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold ${
                 selectedEdge.epistemic_status === 'VERIFIED' ? 'badge-verified' :
                 selectedEdge.epistemic_status === 'HYPOTHESIS' ? 'badge-hypothesis' : 'badge-inferred'
@@ -102,46 +101,45 @@ export const IntelligencePanel: React.FC<IntelligencePanelProps> = ({
               </span>
             </div>
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-400">Confidence Score:</span>
-              <span className="font-mono text-cyan-400 font-semibold">{Math.round(selectedEdge.confidence * 100)}%</span>
+              <span className="text-[#9d8060]">Certainty Metric:</span>
+              <span className="font-mono text-[#D4AF37] font-semibold">{Math.round(selectedEdge.confidence * 100)}%</span>
             </div>
           </div>
 
           <div>
-            <div className="text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">Evidentiary Reasoning</div>
-            <p className="text-xs text-slate-300 bg-[#090d16] p-3 rounded border border-[#1e293b] leading-relaxed">
-              {selectedEdge.reasoning || "Direct citation or established conceptual lineage in peer-reviewed literature."}
+            <div className="text-xs font-semibold text-[#D4AF37] uppercase tracking-widest mb-1.5">Historical & Mathematical Rationale</div>
+            <p className="text-xs text-[#E8D5A3] bg-[#0a0806] p-3 rounded-lg border border-[rgba(212,175,55,0.15)] leading-relaxed font-serif">
+              {selectedEdge.reasoning || "Direct bibliographic lineage or empirical deduction preserved in scholarly archives."}
             </p>
           </div>
 
-          {/* Human-in-the-Loop Controls */}
-          <div className="pt-2 border-t border-[#1e293b] space-y-2">
-            <div className="text-xs font-medium text-slate-400">Human-In-The-Loop Verification:</div>
+          <div className="pt-2 border-t border-[rgba(212,175,55,0.15)] space-y-2">
+            <div className="text-xs font-medium text-[#9d8060]">Human Verification Protocol:</div>
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => {
                   api.submitFeedback(selectedEdge.id, 'ACCEPT');
-                  setFeedbackSuccess('Connection verified and accepted!');
+                  setFeedbackSuccess('Nexus verified in historical record.');
                 }}
-                className="flex items-center justify-center space-x-1.5 py-1.5 px-3 rounded bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-500/40 text-emerald-300 text-xs font-medium transition-colors"
+                className="flex items-center justify-center space-x-1.5 py-1.5 px-3 rounded-lg bg-[rgba(212,175,55,0.1)] hover:bg-[rgba(212,175,55,0.2)] border border-[rgba(212,175,55,0.4)] text-[#D4AF37] text-xs font-semibold transition-all shadow-[0_0_10px_rgba(212,175,55,0.1)]"
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>Accept Edge</span>
+                <span>Sanction Link</span>
               </button>
               <button
                 onClick={() => {
                   api.submitFeedback(selectedEdge.id, 'REJECT');
-                  setFeedbackSuccess('Connection rejected and down-ranked.');
+                  setFeedbackSuccess('Nexus challenged and suppressed.');
                 }}
-                className="flex items-center justify-center space-x-1.5 py-1.5 px-3 rounded bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 text-xs font-medium transition-colors"
+                className="flex items-center justify-center space-x-1.5 py-1.5 px-3 rounded-lg bg-[rgba(185,28,28,0.15)] hover:bg-[rgba(185,28,28,0.25)] border border-[rgba(185,28,28,0.4)] text-[#f87171] text-xs font-semibold transition-all"
               >
                 <ThumbsDown className="w-3.5 h-3.5" />
-                <span>Reject Edge</span>
+                <span>Dismiss</span>
               </button>
             </div>
             {feedbackSuccess && (
-              <div className="text-[11px] text-emerald-400 font-mono mt-1 text-center">
-                {feedbackSuccess}
+              <div className="text-[11px] text-[#D4AF37] font-mono mt-1 text-center animate-fade-in">
+                ✦ {feedbackSuccess}
               </div>
             )}
           </div>
@@ -153,9 +151,9 @@ export const IntelligencePanel: React.FC<IntelligencePanelProps> = ({
   if (!node) return null;
 
   return (
-    <aside className="w-96 h-full bg-[#0e1524] border-l border-[#1e293b] flex flex-col z-20 select-text">
+    <aside className="w-96 h-full bg-[#130a24] border-l border-[rgba(212,175,55,0.2)] flex flex-col z-20 select-text shadow-[-10px_0_30px_rgba(0,0,0,0.5)] animate-fade-in">
       {/* Header */}
-      <div className="p-4 border-b border-[#1e293b] bg-[#151e32]">
+      <div className="p-4 border-b border-[rgba(212,175,55,0.2)] bg-[#0d0a14]">
         <div className="flex items-start justify-between">
           <div className="space-y-1">
             <div className="flex items-center space-x-2">
@@ -165,56 +163,62 @@ export const IntelligencePanel: React.FC<IntelligencePanelProps> = ({
               }`}>
                 {node.epistemic_status}
               </span>
-              <span className="text-[10px] font-mono text-slate-400 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">
+              <span className="text-[10px] font-mono text-[#D4AF37] bg-[rgba(212,175,55,0.08)] px-2 py-0.5 rounded border border-[rgba(212,175,55,0.2)]">
                 {node.type}
               </span>
             </div>
-            <h2 className="text-base font-bold text-slate-100 leading-snug">{node.name}</h2>
+            <h2 className="text-base font-bold text-[#E8D5A3] leading-snug font-display pt-1">{node.name}</h2>
           </div>
-          <button onClick={onClose} className="p-1 rounded hover:bg-[#1e293b] text-slate-400">
+          <button onClick={onClose} className="p-1 rounded hover:bg-[#1e0f3a] text-[#9d8060] hover:text-[#E8D5A3] transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex items-center space-x-4 mt-3 text-xs text-slate-400">
+        <div className="flex items-center space-x-4 mt-3 text-xs text-[#9d8060]">
           {node.temporal_anchor && (
-            <span className="flex items-center space-x-1 font-mono text-cyan-400">
+            <span className="flex items-center space-x-1 font-mono text-[#D4AF37]">
               <Calendar className="w-3 h-3" />
               <span>{node.temporal_anchor}</span>
             </span>
           )}
           <span className="flex items-center space-x-1">
-            <Layers className="w-3 h-3 text-purple-400" />
+            <Layers className="w-3 h-3 text-[#a855f7]" />
             <span>{node.domain}</span>
           </span>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-[#1e293b] bg-[#090d16] text-xs font-medium">
+      <div className="flex border-b border-[rgba(212,175,55,0.2)] bg-[#0a0806] text-xs font-medium">
         <button
           onClick={() => setActiveTab('overview')}
-          className={`flex-1 py-2 text-center border-b-2 transition-colors ${
-            activeTab === 'overview' ? 'border-cyan-400 text-cyan-300' : 'border-transparent text-slate-400 hover:text-slate-200'
+          className={`flex-1 py-2.5 text-center border-b-2 tracking-wider transition-all font-semibold ${
+            activeTab === 'overview'
+              ? 'border-[#D4AF37] text-[#D4AF37] bg-[rgba(212,175,55,0.06)]'
+              : 'border-transparent text-[#9d8060] hover:text-[#E8D5A3]'
           }`}
         >
-          Overview
+          Chronicle
         </button>
         <button
           onClick={() => setActiveTab('contradictions')}
-          className={`flex-1 py-2 text-center border-b-2 transition-colors ${
-            activeTab === 'contradictions' ? 'border-cyan-400 text-cyan-300' : 'border-transparent text-slate-400 hover:text-slate-200'
+          className={`flex-1 py-2.5 text-center border-b-2 tracking-wider transition-all font-semibold ${
+            activeTab === 'contradictions'
+              ? 'border-[#D4AF37] text-[#D4AF37] bg-[rgba(212,175,55,0.06)]'
+              : 'border-transparent text-[#9d8060] hover:text-[#E8D5A3]'
           }`}
         >
-          Debates
+          Dialectics
         </button>
         <button
           onClick={() => setActiveTab('discoveries')}
-          className={`flex-1 py-2 text-center border-b-2 transition-colors ${
-            activeTab === 'discoveries' ? 'border-cyan-400 text-cyan-300' : 'border-transparent text-slate-400 hover:text-slate-200'
+          className={`flex-1 py-2.5 text-center border-b-2 tracking-wider transition-all font-semibold ${
+            activeTab === 'discoveries'
+              ? 'border-[#D4AF37] text-[#D4AF37] bg-[rgba(212,175,55,0.06)]'
+              : 'border-transparent text-[#9d8060] hover:text-[#E8D5A3]'
           }`}
         >
-          AI Discoveries
+          Syntheses
         </button>
       </div>
 
@@ -223,18 +227,18 @@ export const IntelligencePanel: React.FC<IntelligencePanelProps> = ({
         {activeTab === 'overview' && (
           <>
             <div>
-              <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Description</div>
-              <p className="text-xs text-slate-300 leading-relaxed bg-[#151e32] p-3 rounded border border-[#1e293b]">
+              <div className="text-xs font-semibold text-[#D4AF37] uppercase tracking-widest mb-1.5">Treatise Inscription</div>
+              <p className="text-xs text-[#E8D5A3] leading-relaxed bg-[#160b2c] p-3.5 rounded-lg border border-[rgba(212,175,55,0.2)] font-serif">
                 {node.description}
               </p>
             </div>
 
             {node.subfields && node.subfields.length > 0 && (
               <div>
-                <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Subfields & Concepts</div>
+                <div className="text-xs font-semibold text-[#D4AF37] uppercase tracking-widest mb-1.5">Taxonomic Domains</div>
                 <div className="flex flex-wrap gap-1.5">
                   {node.subfields.map(sf => (
-                    <span key={sf} className="px-2 py-0.5 bg-[#151e32] text-slate-300 text-[11px] rounded border border-[#1e293b]">
+                    <span key={sf} className="px-2.5 py-0.5 bg-[#160b2c] text-[#DCC580] text-[11px] rounded-full border border-[rgba(212,175,55,0.25)]">
                       {sf}
                     </span>
                   ))}
@@ -244,21 +248,21 @@ export const IntelligencePanel: React.FC<IntelligencePanelProps> = ({
 
             {node.metadata && Object.keys(node.metadata).length > 0 && (
               <div>
-                <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Provenance & Metadata</div>
-                <div className="bg-[#151e32] p-3 rounded border border-[#1e293b] space-y-1.5 text-xs">
+                <div className="text-xs font-semibold text-[#D4AF37] uppercase tracking-widest mb-1.5">Provenance & Archival Data</div>
+                <div className="bg-[#160b2c] p-3 rounded-lg border border-[rgba(212,175,55,0.2)] space-y-1.5 text-xs font-mono">
                   {node.metadata.authors && (
-                    <div className="text-slate-300">
-                      <span className="text-slate-400">Authors:</span> {Array.isArray(node.metadata.authors) ? node.metadata.authors.join(', ') : node.metadata.authors}
+                    <div className="text-[#E8D5A3]">
+                      <span className="text-[#9d8060]">Scholars:</span> {Array.isArray(node.metadata.authors) ? node.metadata.authors.join(', ') : node.metadata.authors}
                     </div>
                   )}
                   {node.metadata.venue && (
-                    <div className="text-slate-300">
-                      <span className="text-slate-400">Venue:</span> {node.metadata.venue}
+                    <div className="text-[#E8D5A3]">
+                      <span className="text-[#9d8060]">Academy/Codex:</span> {node.metadata.venue}
                     </div>
                   )}
-                  {node.metadata.arxiv_id && (
-                    <div className="text-cyan-400 font-mono">
-                      <span className="text-slate-400">arXiv:</span> {node.metadata.arxiv_id}
+                  {node.metadata.doi && (
+                    <div className="text-[#D4AF37] truncate">
+                      <span className="text-[#9d8060]">DOI:</span> {node.metadata.doi}
                     </div>
                   )}
                 </div>
@@ -268,10 +272,10 @@ export const IntelligencePanel: React.FC<IntelligencePanelProps> = ({
             <div className="pt-2">
               <button
                 onClick={() => onCreateNoteForNode(node)}
-                className="w-full flex items-center justify-center space-x-2 py-2 px-3 rounded bg-cyan-950/60 hover:bg-cyan-900/70 border border-cyan-500/40 text-cyan-300 text-xs font-medium transition-colors"
+                className="w-full flex items-center justify-center space-x-2 py-2.5 px-3 rounded-lg bg-[rgba(212,175,55,0.12)] hover:bg-[rgba(212,175,55,0.2)] border border-[rgba(212,175,55,0.4)] text-[#F0C040] text-xs font-semibold tracking-wider transition-all shadow-[0_0_15px_rgba(212,175,55,0.1)]"
               >
                 <BookOpen className="w-3.5 h-3.5" />
-                <span>Open in Research Notebook</span>
+                <span>Inscribe in Research Papyrus</span>
               </button>
             </div>
           </>
@@ -279,30 +283,30 @@ export const IntelligencePanel: React.FC<IntelligencePanelProps> = ({
 
         {activeTab === 'contradictions' && (
           <div className="space-y-3">
-            <div className="text-xs text-slate-400">
-              Scientific disagreement, critiques, and theoretical counter-positions:
+            <div className="text-xs text-[#9d8060] font-serif">
+              Dialectical tensions, historic refutations, and contested assertions:
             </div>
 
             {contradictionsData?.critiques && contradictionsData.critiques.length > 0 ? (
               contradictionsData.critiques.map((item: any, idx: number) => (
-                <div key={idx} className="p-3 bg-amber-950/20 border border-amber-500/30 rounded-lg space-y-1">
-                  <div className="flex items-center space-x-1.5 text-amber-400 text-xs font-semibold">
+                <div key={idx} className="p-3 bg-[rgba(185,28,28,0.12)] border border-[rgba(185,28,28,0.35)] rounded-lg space-y-1">
+                  <div className="flex items-center space-x-1.5 text-[#f87171] text-xs font-semibold">
                     <AlertTriangle className="w-3.5 h-3.5" />
                     <span>Critique: {item.entity.name}</span>
                   </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">{item.reasoning}</p>
+                  <p className="text-xs text-[#E8D5A3] leading-relaxed font-serif">{item.reasoning}</p>
                 </div>
               ))
             ) : (
-              <div className="text-xs text-slate-500 italic p-3 bg-[#151e32] rounded border border-[#1e293b]">
-                No explicit contradictions or direct refutations recorded in primary graph.
+              <div className="text-xs text-[#9d8060] italic p-3 bg-[#160b2c] rounded-lg border border-[rgba(212,175,55,0.15)] text-center">
+                No active ideological contradictions registered in primary corpus.
               </div>
             )}
 
             {contradictionsData?.known_limitations && (
               <div className="mt-3">
-                <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Documented Limitations</div>
-                <ul className="text-xs text-slate-300 space-y-1.5 list-disc list-inside bg-[#151e32] p-3 rounded border border-[#1e293b]">
+                <div className="text-xs font-semibold text-[#D4AF37] uppercase tracking-widest mb-1.5">Recorded Boundaries</div>
+                <ul className="text-xs text-[#E8D5A3] space-y-1.5 list-disc list-inside bg-[#160b2c] p-3 rounded-lg border border-[rgba(212,175,55,0.15)] font-serif">
                   {contradictionsData.known_limitations.map((lim: string, i: number) => (
                     <li key={i}>{lim}</li>
                   ))}
@@ -314,51 +318,51 @@ export const IntelligencePanel: React.FC<IntelligencePanelProps> = ({
 
         {activeTab === 'discoveries' && (
           <div className="space-y-3">
-            <div className="text-xs text-slate-400">
-              Autonomous cross-domain candidate connections discovered by AI reasoning:
+            <div className="text-xs text-[#9d8060] font-serif">
+              Autonomous cross-disciplinary candidate syntheses discovered by intelligence matrix:
             </div>
 
             {loadingDiscoveries ? (
-              <div className="text-xs text-cyan-400 font-mono flex items-center space-x-2 py-4 justify-center">
-                <Sparkles className="w-4 h-4 animate-spin" />
-                <span>Reasoning across domains...</span>
+              <div className="text-xs text-[#D4AF37] font-mono flex items-center space-x-2 py-4 justify-center">
+                <Sparkles className="w-4 h-4 animate-spin text-[#D4AF37]" />
+                <span>Interpreting ancient celestial cross-currents...</span>
               </div>
             ) : discoveredCandidates.length > 0 ? (
               discoveredCandidates.map((cand, idx) => (
-                <div key={idx} className="p-3 bg-[#151e32] rounded-lg border border-cyan-500/30 space-y-2">
+                <div key={idx} className="p-3.5 bg-[#160b2c] rounded-lg border border-[rgba(212,175,55,0.3)] space-y-2 hover:border-[#D4AF37] hover:shadow-[0_0_15px_rgba(212,175,55,0.15)] transition-all">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-cyan-300">{cand.target_node.name}</span>
-                    <span className="text-[10px] font-mono text-cyan-400 bg-cyan-950 px-1.5 py-0.5 rounded border border-cyan-800">
+                    <span className="text-xs font-bold text-[#F0C040] font-display">{cand.target_node.name}</span>
+                    <span className="text-[10px] font-mono text-[#D4AF37] bg-[rgba(212,175,55,0.1)] px-2 py-0.5 rounded border border-[rgba(212,175,55,0.25)]">
                       {Math.round(cand.confidence * 100)}% Conf
                     </span>
                   </div>
 
-                  <div className="text-[11px] font-mono text-purple-400">
+                  <div className="text-[11px] font-mono text-[#c084fc]">
                     [{cand.relation_type}] across {cand.target_node.domain}
                   </div>
 
-                  <p className="text-xs text-slate-300 leading-relaxed bg-[#090d16] p-2 rounded">
+                  <p className="text-xs text-[#E8D5A3] leading-relaxed bg-[#0a0806] p-2.5 rounded border border-[rgba(212,175,55,0.15)] font-serif">
                     {cand.reasoning}
                   </p>
 
-                  <div className="text-[11px] text-slate-400">
-                    <span className="font-semibold text-slate-300">Shared Mathematics:</span> {cand.mathematical_similarity}
+                  <div className="text-[11px] text-[#9d8060]">
+                    <span className="font-semibold text-[#D4AF37]">Unified Mathematics:</span> {cand.mathematical_similarity}
                   </div>
 
                   <div className="flex items-center justify-end space-x-2 pt-1">
                     <button
                       onClick={() => onNavigateToNode(cand.target_node.id)}
-                      className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center space-x-1"
+                      className="text-xs text-[#D4AF37] hover:text-[#F0C040] flex items-center space-x-1 font-semibold"
                     >
-                      <span>Inspect Node</span>
+                      <span>Traverse Node</span>
                       <ArrowRight className="w-3 h-3" />
                     </button>
                   </div>
                 </div>
               ))
             ) : (
-              <div className="text-xs text-slate-500 italic p-3 bg-[#151e32] rounded border border-[#1e293b]">
-                No candidate cross-domain connections exceeded the 0.55 confidence threshold.
+              <div className="text-xs text-[#9d8060] italic p-3 bg-[#160b2c] rounded-lg border border-[rgba(212,175,55,0.15)] text-center">
+                No cross-domain connections exceeded the confidence threshold.
               </div>
             )}
           </div>

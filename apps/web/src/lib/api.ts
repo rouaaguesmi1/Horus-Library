@@ -32,6 +32,15 @@ export const api = {
     return res.json();
   },
 
+  async createCustomNode(node: { name: string; type?: string; domain?: string; description?: string; temporal_anchor?: number; subfields?: string[] }): Promise<{ status: string; node: GraphNode }> {
+    const res = await fetch(`${API_BASE}/graph/nodes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(node)
+    });
+    return res.json();
+  },
+
   async getNeighborhood(nodeId: string, radius: number = 1): Promise<{ root_id: string; nodes: GraphNode[]; edges: GraphEdge[] }> {
     const res = await fetch(`${API_BASE}/graph/neighborhood/${encodeURIComponent(nodeId)}?radius=${radius}`);
     return res.json();

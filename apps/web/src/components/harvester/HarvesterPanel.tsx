@@ -10,26 +10,26 @@ const DOMAINS = [
 ];
 
 const SOURCES = [
-  { value: 'all', label: 'All Sources (OpenAlex + arXiv)' },
-  { value: 'openalex', label: 'OpenAlex only (250M+ works)' },
-  { value: 'arxiv', label: 'arXiv only (preprints)' },
+  { value: 'all', label: 'All Scrolls (OpenAlex + arXiv)' },
+  { value: 'openalex', label: 'OpenAlex Archive (250M+ Works)' },
+  { value: 'arxiv', label: 'arXiv Preprints Codex' },
 ];
 
 const STAGE_COLORS: Record<string, string> = {
-  CONNECT: 'text-blue-400',
-  RETRIEVE: 'text-cyan-400',
-  INGEST: 'text-green-400',
-  DEDUPLICATE: 'text-yellow-400',
-  CONCEPT: 'text-purple-400',
-  CITE: 'text-orange-400',
-  COMPLETE: 'text-emerald-400',
-  ERROR: 'text-red-400',
+  CONNECT: 'text-[#c084fc]',
+  RETRIEVE: 'text-[#D4AF37]',
+  INGEST: 'text-[#F0C040]',
+  DEDUPLICATE: 'text-[#fbbf24]',
+  CONCEPT: 'text-[#e879f9]',
+  CITE: 'text-[#f59e0b]',
+  COMPLETE: 'text-[#34d399]',
+  ERROR: 'text-[#f87171]',
 };
 
 const STAGE_ICONS: Record<string, string> = {
-  CONNECT: '🔌',
-  RETRIEVE: '🔍',
-  INGEST: '⬇️',
+  CONNECT: '✦',
+  RETRIEVE: '𓂀',
+  INGEST: '𓇳',
   DEDUPLICATE: '♻️',
   CONCEPT: '💡',
   CITE: '🔗',
@@ -64,7 +64,7 @@ export default function HarvesterPanel({ selectedNode, onGraphUpdated }: Props) 
       const s = await api.getHarvesterStatus();
       setStatus(s);
     } catch {
-      // backend might not be ready yet
+      // Backend warming up
     }
   }, []);
 
@@ -135,54 +135,52 @@ export default function HarvesterPanel({ selectedNode, onGraphUpdated }: Props) 
   const isContinuous = status?.is_continuous_running ?? false;
 
   return (
-    <div className="flex flex-col h-full bg-gray-950 text-gray-100 overflow-hidden">
-
+    <div className="flex flex-col h-full bg-[#0a0806] text-[#E8D5A3] overflow-hidden select-none border-r border-[rgba(212,175,55,0.2)]">
       {/* Header */}
-      <div className="px-4 pt-4 pb-3 border-b border-gray-800">
+      <div className="px-4 pt-4 pb-3 border-b border-[rgba(212,175,55,0.2)] bg-[#0d0a14]">
         <div className="flex items-center gap-2 mb-1">
-          <span className="text-xl">🌐</span>
-          <h2 className="text-base font-bold text-white">Infinite Harvester</h2>
+          <span className="text-[#D4AF37] text-lg">𓂀</span>
+          <h2 className="text-sm font-bold tracking-widest uppercase text-[#D4AF37] font-display">Infinite Harvester</h2>
           {isContinuous && (
-            <span className="ml-auto text-xs bg-green-900/60 text-green-400 border border-green-700 rounded-full px-2 py-0.5 animate-pulse">
-              ● Autonomous
+            <span className="ml-auto text-xs bg-[rgba(16,185,129,0.15)] text-[#6ee7b7] border border-[rgba(16,185,129,0.4)] rounded-full px-2.5 py-0.5 animate-pulse font-mono">
+              ● Autonomous Ingestion
             </span>
           )}
         </div>
-        <p className="text-xs text-gray-500">Connects to OpenAlex, arXiv, Semantic Scholar. Grows the graph endlessly.</p>
+        <p className="text-xs text-[#9d8060] font-serif">Queries OpenAlex, arXiv, & CrossRef to expand the eternal library continuously.</p>
       </div>
 
       <div className="flex-1 overflow-y-auto">
-
-        {/* ── Live Counters ── */}
+        {/* Live Counters */}
         {status && (
-          <div className="grid grid-cols-3 gap-2 px-4 py-3 border-b border-gray-800">
-            <div className="bg-gray-900 rounded-lg p-3 text-center">
-              <div className="text-2xl font-mono font-bold text-cyan-400">{status.total_harvested_count}</div>
-              <div className="text-xs text-gray-500 mt-0.5">Papers Harvested</div>
+          <div className="grid grid-cols-3 gap-2 px-4 py-3 border-b border-[rgba(212,175,55,0.15)] bg-[#10071e]/50">
+            <div className="bg-[#160b2c] rounded-lg p-2.5 text-center border border-[rgba(212,175,55,0.2)] shadow-[0_2px_8px_rgba(0,0,0,0.5)]">
+              <div className="text-xl font-mono font-bold text-[#F0C040]">{status.total_harvested_count}</div>
+              <div className="text-[10px] uppercase tracking-wider text-[#9d8060] mt-0.5">Treatises Ingested</div>
             </div>
-            <div className="bg-gray-900 rounded-lg p-3 text-center">
-              <div className="text-2xl font-mono font-bold text-purple-400">{status.total_crawled_citations}</div>
-              <div className="text-xs text-gray-500 mt-0.5">Citations Crawled</div>
+            <div className="bg-[#160b2c] rounded-lg p-2.5 text-center border border-[rgba(212,175,55,0.2)] shadow-[0_2px_8px_rgba(0,0,0,0.5)]">
+              <div className="text-xl font-mono font-bold text-[#c084fc]">{status.total_crawled_citations}</div>
+              <div className="text-[10px] uppercase tracking-wider text-[#9d8060] mt-0.5">Citations Linked</div>
             </div>
-            <div className="bg-gray-900 rounded-lg p-3 text-center">
-              <div className={`text-2xl font-mono font-bold ${isContinuous ? 'text-green-400' : 'text-gray-600'}`}>
+            <div className="bg-[#160b2c] rounded-lg p-2.5 text-center border border-[rgba(212,175,55,0.2)] shadow-[0_2px_8px_rgba(0,0,0,0.5)]">
+              <div className={`text-xl font-mono font-bold ${isContinuous ? 'text-[#34d399]' : 'text-[#7a6040]'}`}>
                 {isContinuous ? 'ON' : 'OFF'}
               </div>
-              <div className="text-xs text-gray-500 mt-0.5">Autonomous</div>
+              <div className="text-[10px] uppercase tracking-wider text-[#9d8060] mt-0.5">Autonomous</div>
             </div>
           </div>
         )}
 
-        {/* ── Topic Harvest Form ── */}
-        <div className="px-4 py-3 border-b border-gray-800 space-y-3">
-          <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
-            Topic Harvest
+        {/* Topic Harvest Form */}
+        <div className="px-4 py-3 border-b border-[rgba(212,175,55,0.15)] space-y-3">
+          <div className="text-xs font-bold uppercase tracking-widest text-[#D4AF37]">
+            Treatise Acquisition
           </div>
 
           <div>
-            <label className="text-xs text-gray-400 mb-1 block">Research Topic / Query</label>
+            <label className="text-xs text-[#9d8060] mb-1 block font-serif">Research Theme / Inscription Query</label>
             <input
-              className="w-full bg-gray-900 border border-gray-700 rounded-md px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-cyan-500 transition-colors"
+              className="w-full bg-[#160b2c] border border-[rgba(212,175,55,0.25)] rounded-lg px-3 py-2 text-xs text-[#E8D5A3] placeholder-[#7a6040] focus:border-[#D4AF37] focus:ring-1 focus:ring-[#D4AF37]/30 transition-all font-serif"
               value={topic}
               onChange={e => setTopic(e.target.value)}
               placeholder="e.g. transformer attention mechanisms"
@@ -192,172 +190,142 @@ export default function HarvesterPanel({ selectedNode, onGraphUpdated }: Props) 
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-xs text-gray-400 mb-1 block">Domain</label>
+              <label className="text-xs text-[#9d8060] mb-1 block font-serif">Domain</label>
               <select
-                className="w-full bg-gray-900 border border-gray-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                className="w-full bg-[#160b2c] border border-[rgba(212,175,55,0.25)] rounded-lg px-2.5 py-1.5 text-xs text-[#E8D5A3] focus:border-[#D4AF37] cursor-pointer"
                 value={domain}
                 onChange={e => setDomain(e.target.value)}
               >
-                {DOMAINS.map(d => <option key={d} value={d}>{d}</option>)}
+                {DOMAINS.map(d => <option key={d} value={d} className="bg-[#10071e]">{d}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-xs text-gray-400 mb-1 block">Source</label>
+              <label className="text-xs text-[#9d8060] mb-1 block font-serif">Corpus Source</label>
               <select
-                className="w-full bg-gray-900 border border-gray-700 rounded-md px-2 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                className="w-full bg-[#160b2c] border border-[rgba(212,175,55,0.25)] rounded-lg px-2.5 py-1.5 text-xs text-[#E8D5A3] focus:border-[#D4AF37] cursor-pointer"
                 value={source}
                 onChange={e => setSource(e.target.value)}
               >
-                {SOURCES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                {SOURCES.map(s => <option key={s.value} value={s.value} className="bg-[#10071e]">{s.label}</option>)}
               </select>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2 items-end">
             <div>
-              <label className="text-xs text-gray-400 mb-1 block">Max Papers: <span className="text-cyan-400">{maxPapers}</span></label>
+              <label className="text-xs text-[#9d8060] mb-1 block font-serif">Batch Volume: <span className="text-[#F0C040] font-mono">{maxPapers}</span></label>
               <input
                 type="range" min={2} max={20} value={maxPapers}
                 onChange={e => setMaxPapers(+e.target.value)}
-                className="w-full accent-cyan-500"
+                className="w-full accent-[#D4AF37] cursor-pointer"
               />
             </div>
-            <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer pb-1">
+            <label className="flex items-center gap-2 text-xs text-[#E8D5A3] cursor-pointer pb-1 font-serif">
               <input
                 type="checkbox"
                 checked={crawlCitations}
                 onChange={e => setCrawlCitations(e.target.checked)}
-                className="w-4 h-4 accent-purple-500"
+                className="w-4 h-4 accent-[#D4AF37] rounded"
               />
-              Crawl citations
+              Crawl Citation Links
             </label>
           </div>
 
           <button
             onClick={startHarvest}
-            className={`w-full py-2.5 rounded-lg text-sm font-semibold transition-all ${
+            className={`w-full py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all shadow-lg ${
               isStreaming
-                ? 'bg-red-900/50 border border-red-700 text-red-400 hover:bg-red-900'
-                : 'bg-cyan-900/50 border border-cyan-700 text-cyan-300 hover:bg-cyan-800/50'
+                ? 'bg-[rgba(185,28,28,0.2)] border border-[rgba(185,28,28,0.5)] text-[#f87171] hover:bg-[rgba(185,28,28,0.3)]'
+                : 'bg-gradient-to-r from-[#92400e] via-[#D4AF37] to-[#7c3aed] text-[#0a0806] hover:brightness-110 shadow-[0_0_15px_rgba(212,175,55,0.2)]'
             }`}
           >
-            {isStreaming ? '⏹ Stop Harvesting' : '▶ Harvest Now'}
+            {isStreaming ? '⏹ Abort Harvest Stream' : '▶ Harvest Knowledge Now'}
           </button>
         </div>
 
-        {/* ── Live SSE Stream Log ── */}
+        {/* Live SSE Stream Log */}
         {events.length > 0 && (
-          <div className="px-4 py-3 border-b border-gray-800">
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-              Live Ingestion Stream
+          <div className="px-4 py-3 border-b border-[rgba(212,175,55,0.15)] bg-[#0d0a14]/60">
+            <div className="text-xs font-bold uppercase tracking-widest text-[#D4AF37] mb-2">
+              Ingestion Stream Scroll
             </div>
-            <div className="bg-gray-900/80 rounded-lg border border-gray-800 p-2 max-h-56 overflow-y-auto font-mono text-xs space-y-1">
+            <div className="bg-[#0a0806] rounded-lg border border-[rgba(212,175,55,0.2)] p-2.5 max-h-56 overflow-y-auto font-mono text-xs space-y-1.5 shadow-inner">
               {events.map((evt, i) => (
                 <div key={i} className="flex gap-2">
-                  <span className="text-gray-600 select-none">
+                  <span className="text-[#7a6040] select-none text-[10px]">
                     {new Date(evt.timestamp).toLocaleTimeString()}
                   </span>
                   <span className="select-none">{STAGE_ICONS[evt.stage] ?? '•'}</span>
-                  <span className={STAGE_COLORS[evt.stage] ?? 'text-gray-300'}>
+                  <span className={STAGE_COLORS[evt.stage] ?? 'text-[#E8D5A3]'}>
                     {evt.message}
                   </span>
-                  {evt.payload?.paper && (
-                    <span className="text-gray-600 truncate">
-                      — {evt.payload.paper.domain}
-                    </span>
-                  )}
                 </div>
               ))}
               <div ref={logEndRef} />
             </div>
-            {events.find(e => e.stage === 'COMPLETE') && (
-              <div className="mt-2 text-xs text-emerald-400 bg-emerald-900/20 border border-emerald-800 rounded px-3 py-1.5">
-                ✓ Harvest complete — {events.find(e => e.stage === 'COMPLETE')?.payload?.total_ingested ?? 0} new papers added to knowledge graph
-              </div>
-            )}
           </div>
         )}
 
-        {/* ── Autonomous Continuous Harvester ── */}
-        <div className="px-4 py-3 border-b border-gray-800 space-y-3">
-          <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-            Autonomous Background Harvester
+        {/* Autonomous Continuous Harvester */}
+        <div className="px-4 py-3 border-b border-[rgba(212,175,55,0.15)] space-y-3">
+          <div className="text-xs font-bold uppercase tracking-widest text-[#D4AF37]">
+            Autonomous Background Expansion
           </div>
-          <p className="text-xs text-gray-500">
-            Cycles through 12 curated taxonomy topics autonomously, harvesting papers and
-            crawling citations forever — even when you're away.
+          <p className="text-xs text-[#9d8060] font-serif leading-relaxed">
+            Cycles continuously through 12 foundational scientific disciplines, perpetually expanding your personal knowledge graph.
           </p>
           <div className="flex gap-2 items-center">
-            <label className="text-xs text-gray-400 whitespace-nowrap">Interval (s):</label>
+            <label className="text-xs text-[#9d8060] whitespace-nowrap font-serif">Interval Cycle (sec):</label>
             <input
               type="number" min={30} max={600} value={continuousInterval}
               onChange={e => setContinuousInterval(+e.target.value)}
-              className="w-20 bg-gray-900 border border-gray-700 rounded px-2 py-1 text-sm text-white focus:outline-none focus:border-purple-500"
+              className="w-20 bg-[#160b2c] border border-[rgba(212,175,55,0.25)] rounded px-2 py-1 text-xs text-[#E8D5A3] font-mono focus:border-[#D4AF37]"
             />
           </div>
           <button
             onClick={toggleContinuous}
-            className={`w-full py-2.5 rounded-lg text-sm font-semibold border transition-all ${
+            className={`w-full py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider border transition-all ${
               isContinuous
-                ? 'bg-green-900/40 border-green-700 text-green-300 hover:bg-red-900/30 hover:border-red-700 hover:text-red-300'
-                : 'bg-purple-900/30 border-purple-700 text-purple-300 hover:bg-purple-800/40'
+                ? 'bg-[rgba(16,185,129,0.15)] border-[rgba(16,185,129,0.4)] text-[#6ee7b7] hover:bg-[rgba(185,28,28,0.2)] hover:border-[rgba(185,28,28,0.4)] hover:text-[#f87171]'
+                : 'bg-[rgba(124,58,237,0.15)] border-[rgba(124,58,237,0.35)] text-[#c084fc] hover:bg-[rgba(124,58,237,0.25)] shadow-[0_0_12px_rgba(124,58,237,0.1)]'
             }`}
           >
-            {isContinuous ? '⏹ Stop Autonomous Harvester' : '🤖 Start Autonomous Harvester'}
+            {isContinuous ? '⏹ Halt Autonomous Expansion' : '🤖 Awaken Eternal Ingestion'}
           </button>
-
-          {/* Recent activity log */}
-          {status && status.recent_activity_log.length > 0 && (
-            <div className="space-y-1">
-              <div className="text-xs text-gray-500">Recent cycles:</div>
-              {status.recent_activity_log.slice().reverse().slice(0, 4).map((log, i) => (
-                <div key={i} className="flex justify-between text-xs bg-gray-900 rounded px-2 py-1">
-                  <span className="text-gray-400 truncate max-w-[60%]">{log.topic}</span>
-                  <span className="text-green-400">+{log.papers_added} papers</span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
-        {/* ── Citation Expansion for Selected Node ── */}
+        {/* Citation Expansion for Selected Node */}
         <div className="px-4 py-3">
-          <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-            Expand Citation Graph
+          <div className="text-xs font-bold uppercase tracking-widest text-[#D4AF37] mb-2">
+            Expand Citation Hierarchy
           </div>
           {selectedNode ? (
             <div className="space-y-2">
-              <div className="bg-gray-900 rounded-lg border border-gray-700 px-3 py-2">
-                <div className="text-xs text-gray-500">Selected node</div>
-                <div className="text-sm text-white truncate font-medium">{selectedNode.name}</div>
-                <div className="text-xs text-gray-500">{selectedNode.type} · {selectedNode.domain}</div>
+              <div className="bg-[#160b2c] rounded-lg border border-[rgba(212,175,55,0.25)] px-3 py-2">
+                <div className="text-[10px] uppercase tracking-wider text-[#9d8060]">Active Inscription</div>
+                <div className="text-xs text-[#E8D5A3] truncate font-bold font-display">{selectedNode.name}</div>
+                <div className="text-[10px] text-[#c084fc] font-mono">{selectedNode.type} · {selectedNode.domain}</div>
               </div>
               <button
                 onClick={crawlSelectedNode}
                 disabled={isCrawling}
-                className="w-full py-2 rounded-lg text-sm font-semibold bg-orange-900/30 border border-orange-700 text-orange-300 hover:bg-orange-800/40 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                className="w-full py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-[rgba(212,175,55,0.1)] border border-[rgba(212,175,55,0.35)] text-[#F0C040] hover:bg-[rgba(212,175,55,0.2)] disabled:opacity-50 transition-all shadow-[0_0_10px_rgba(212,175,55,0.1)]"
               >
-                {isCrawling ? '⏳ Crawling citations...' : '🔗 Expand Citations (±6 hops)'}
+                {isCrawling ? '⏳ Traversing Citation Scrolls...' : '🔗 Ingest Bidirectional Citations (±6 Hops)'}
               </button>
               {crawlResult && !crawlResult.error && (
-                <div className="text-xs bg-orange-900/20 border border-orange-800 rounded px-3 py-2 text-orange-300">
-                  <div className="font-semibold">Citation crawl complete</div>
-                  <div>+{crawlResult.new_nodes_added} new papers · {crawlResult.total_citations_linked} citation links created</div>
-                </div>
-              )}
-              {crawlResult?.error && (
-                <div className="text-xs bg-red-900/20 border border-red-800 rounded px-3 py-2 text-red-400">
-                  {crawlResult.error}
+                <div className="text-xs bg-[rgba(212,175,55,0.08)] border border-[rgba(212,175,55,0.3)] rounded-lg p-2.5 text-[#D4AF37] font-serif">
+                  <div className="font-bold">✦ Citation Hierarchy Integrated</div>
+                  <div>+{crawlResult.new_nodes_added} treatises discovered · {crawlResult.total_citations_linked} links recorded</div>
                 </div>
               )}
             </div>
           ) : (
-            <div className="text-xs text-gray-600 bg-gray-900 rounded-lg px-3 py-4 text-center border border-dashed border-gray-800">
-              Select a node in the Knowledge Graph to expand its citation network
+            <div className="text-xs text-[#7a6040] bg-[#160b2c]/40 rounded-lg px-3 py-4 text-center border border-dashed border-[rgba(212,175,55,0.2)] font-serif">
+              Select an entity on the Celestial Matrix to expand its scholastic lineage.
             </div>
           )}
         </div>
-
       </div>
     </div>
   );

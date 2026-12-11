@@ -67,73 +67,36 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 bg-black/75 backdrop-blur-sm select-none">
-      <div
-        className="w-full max-w-2xl rounded-2xl overflow-hidden flex flex-col"
-        style={{
-          background: '#130a24',
-          border: '1px solid rgba(212,175,55,0.3)',
-          boxShadow: '0 0 40px rgba(212,175,55,0.2)',
-        }}
-      >
-        {/* ── Search Bar ── */}
-        <div
-          className="p-4 flex items-center space-x-3 flex-shrink-0"
-          style={{
-            background: '#0d0a14',
-            borderBottom: '1px solid rgba(212,175,55,0.25)',
-          }}
-        >
-          <Search className="w-5 h-5 flex-shrink-0" style={{ color: '#D4AF37' }} />
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 bg-black/75 backdrop-blur-md select-none">
+      <div className="w-full max-w-2xl bg-[#130a24] rounded-2xl border border-[rgba(212,175,55,0.35)] shadow-[0_0_50px_rgba(212,175,55,0.18)] overflow-hidden flex flex-col animate-fade-in">
+        {/* Search Bar Input */}
+        <div className="p-4 border-b border-[rgba(212,175,55,0.2)] flex items-center space-x-3 bg-[#0d0a14]">
+          <Search className="w-5 h-5 text-[#D4AF37]" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type a research question, concept, or command (e.g. 'transformers', 'entropy')..."
-            className="flex-1 bg-transparent text-sm focus:outline-none"
-            style={{
-              color: '#E8D5A3',
-            }}
+            placeholder="Inscribe a question, concept, or theorem (e.g. 'transformers', 'entropy')..."
+            className="flex-1 bg-transparent text-sm text-[#E8D5A3] placeholder-[#7a6040] focus:outline-none font-serif"
             autoFocus
           />
           {query && (
-            <button
-              onClick={() => setQuery('')}
-              className="p-1 rounded transition-colors duration-200"
-              style={{ color: '#7a6040' }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = '#D4AF37')}
-              onMouseLeave={(e) => (e.currentTarget.style.color = '#7a6040')}
-            >
+            <button onClick={() => setQuery('')} className="p-1 hover:bg-[#1e0f3a] rounded text-[#9d8060] hover:text-[#E8D5A3]">
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
-        {/* ── Results / Suggestions ── */}
-        <div
-          className="max-h-96 overflow-y-auto p-4 space-y-4"
-          style={{ background: '#0a0806' }}
-        >
+        {/* Results / Suggestions */}
+        <div className="max-h-96 overflow-y-auto p-4 space-y-4 bg-[#0a0806]">
           {searching ? (
-            /* Searching spinner */
-            <div
-              className="py-8 text-center text-xs font-mono flex items-center justify-center space-x-2"
-              style={{ color: '#D4AF37' }}
-            >
-              <Sparkles className="w-4 h-4 animate-spin" />
-              <span>Querying hybrid semantic &amp; citation index...</span>
+            <div className="py-8 text-center text-xs text-[#D4AF37] font-mono flex items-center justify-center space-x-2">
+              <Sparkles className="w-4 h-4 animate-spin text-[#D4AF37]" />
+              <span>Scanning hybrid semantic and citation scrolls...</span>
             </div>
           ) : searchResults.length > 0 ? (
-            /* Search results */
             <div className="space-y-2">
-              {/* Section label */}
-              <div
-                className="text-[10px] font-mono uppercase tracking-widest pb-1"
-                style={{ color: '#D4AF37' }}
-              >
-                ✦ Knowledge Graph Matches
-              </div>
-
+              <div className="text-[10px] font-mono uppercase tracking-widest text-[#D4AF37]">Knowledge Matrix Matches</div>
               {searchResults.map((item, idx) => (
                 <div
                   key={idx}
@@ -141,80 +104,43 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     onSelectNode(item.node);
                     onClose();
                   }}
-                  className="p-3 rounded-lg cursor-pointer transition-all duration-200 space-y-1"
-                  style={{
-                    background: '#160b2c',
-                    border: '1px solid rgba(212,175,55,0.1)',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.border = '1px solid rgba(212,175,55,0.4)';
-                    e.currentTarget.style.boxShadow = '0 0 12px rgba(212,175,55,0.1)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.border = '1px solid rgba(212,175,55,0.1)';
-                    e.currentTarget.style.boxShadow = 'none';
-                  }}
+                  className="p-3 rounded-lg bg-[#160b2c] hover:bg-[#1f0f3d] border border-[rgba(212,175,55,0.18)] hover:border-[#D4AF37] cursor-pointer transition-all space-y-1"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold" style={{ color: '#E8D5A3' }}>
+                    <span className="text-xs font-bold text-[#E8D5A3] hover:text-[#F0C040] font-display">
                       {item.node.name}
                     </span>
-                    <span className="text-[10px] font-mono" style={{ color: '#c084fc' }}>
+                    <span className="text-[10px] font-mono text-[#c084fc]">
                       {item.node.domain}
                     </span>
                   </div>
-                  <p className="text-[11px] line-clamp-1" style={{ color: '#7a6040' }}>
-                    {item.node.description}
-                  </p>
-                  <div className="text-[10px] font-mono pt-0.5" style={{ color: '#D4AF37' }}>
-                    Match: {item.match_reason}
+                  <p className="text-[11px] text-[#9d8060] line-clamp-1 font-serif">{item.node.description}</p>
+                  <div className="text-[10px] font-mono text-[#D4AF37] pt-0.5">
+                    Affinity: {item.match_reason}
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            /* Suggestions / JARVIS launch */
             <div className="space-y-3">
-              {/* JARVIS launch button when query is non-empty but no results yet */}
               {query.trim() && (
                 <button
                   onClick={() => {
                     onTriggerAgent(query);
                     onClose();
                   }}
-                  className="w-full flex items-center justify-between p-3 rounded-lg text-xs font-medium transition-all duration-200"
-                  style={{
-                    background: 'linear-gradient(135deg, rgba(146,64,14,0.5), rgba(88,28,135,0.5))',
-                    border: '1px solid rgba(212,175,55,0.35)',
-                    color: '#E8D5A3',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.boxShadow = '0 0 20px rgba(212,175,55,0.2)';
-                    e.currentTarget.style.borderColor = 'rgba(212,175,55,0.6)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.boxShadow = 'none';
-                    e.currentTarget.style.borderColor = 'rgba(212,175,55,0.35)';
-                  }}
+                  className="w-full flex items-center justify-between p-3 rounded-lg bg-[rgba(212,175,55,0.1)] border border-[rgba(212,175,55,0.35)] text-[#F0C040] text-xs font-semibold hover:bg-[rgba(212,175,55,0.18)] transition-all shadow-[0_0_12px_rgba(212,175,55,0.1)]"
                 >
                   <div className="flex items-center space-x-2">
-                    <Sparkles className="w-4 h-4" style={{ color: '#D4AF37' }} />
-                    <span>Launch JARVIS Agent Investigation on &ldquo;{query}&rdquo;</span>
+                    <Sparkles className="w-4 h-4 text-[#D4AF37]" />
+                    <span>Launch Horus Autonomous Synthesis on "{query}"</span>
                   </div>
-                  <ArrowRight className="w-4 h-4" style={{ color: '#D4AF37' }} />
+                  <ArrowRight className="w-4 h-4 text-[#D4AF37]" />
                 </button>
               )}
 
-              {/* Section label */}
-              <div
-                className="text-[10px] font-mono uppercase tracking-widest"
-                style={{ color: '#D4AF37' }}
-              >
-                ✦ Quick JARVIS Research Inquiries
-              </div>
-
-              {/* Suggestion buttons */}
-              <div className="grid grid-cols-1 gap-1.5">
+              <div className="text-[10px] font-mono uppercase tracking-widest text-[#D4AF37]">Sacred Research Inquiries</div>
+              <div className="grid grid-cols-1 gap-2">
                 {suggestions.map((sug, i) => (
                   <button
                     key={i}
@@ -222,26 +148,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       sug.action();
                       onClose();
                     }}
-                    className="p-2.5 rounded-lg text-left text-xs flex items-center justify-between transition-all duration-200 group"
-                    style={{
-                      background: '#130a24',
-                      border: '1px solid rgba(212,175,55,0.08)',
-                      color: '#9d8060',
-                      borderLeft: '3px solid transparent',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.color = '#E8D5A3';
-                      e.currentTarget.style.borderLeft = '3px solid rgba(212,175,55,0.6)';
-                      e.currentTarget.style.background = '#1a0d33';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.color = '#9d8060';
-                      e.currentTarget.style.borderLeft = '3px solid transparent';
-                      e.currentTarget.style.background = '#130a24';
-                    }}
+                    className="p-2.5 rounded-lg bg-[#160b2c] hover:bg-[#1e0f3a] text-left text-xs text-[#E8D5A3] hover:text-[#F0C040] border border-[rgba(212,175,55,0.15)] hover:border-[rgba(212,175,55,0.4)] transition-all flex items-center justify-between font-serif"
                   >
                     <span>{sug.label}</span>
-                    <ArrowRight className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#5a4530' }} />
+                    <ArrowRight className="w-3.5 h-3.5 text-[#9d8060]" />
                   </button>
                 ))}
               </div>

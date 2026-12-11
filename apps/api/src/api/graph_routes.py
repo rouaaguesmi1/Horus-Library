@@ -69,7 +69,45 @@ async def get_cross_domain_bridges(req: BridgeRequest):
     bridges = await engine.find_cross_domain_bridges(req.domain_a, req.domain_b, top_k=req.top_k)
     return {"domain_a": req.domain_a, "domain_b": req.domain_b, "bridges": bridges}
 
+class CreateNodeRequest(BaseModel):
+    name: str
+    type: str = "Concept"
+    domain: str = "Deep Learning"
+    description: str = ""
+    temporal_anchor: Optional[int] = 2024
+    subfields: List[str] = []
+
+@router.post("/nodes")
+async def create_node(req: CreateNodeRequest):
+    engine = get_graph_engine()
+    from ..ontology.nodes import Node, NodeType
+    from ..ontology.epistemic import EpistemicStatus
+    import uuid
+
+    clean_type = NodeType.CONCEPT
+    try:
+        clean_type = NodeType(req.type)
+    except Exception:
+        pass
+
+    node_id = f"{clean_type.value.lower()}:{uuid.uuid4().hex[:8]}"
+    new_node = Node(
+        id=node_id,
+        name=req.name,
+        type=clean_type,
+        domain=req.domain,
+        description=req.description or f"Scholarly entity representing {req.name} in {req.domain}.",
+        temporal_anchor=req.temporal_anchor,
+        subfields=req.subfields or [req.domain],
+        epistemic_status=EpistemicStatus.USER_DEFINED,
+        confidence=1.0
+    )
+    saved = await engine.add_node(new_node)
+    await engine.compute_metrics()
+    return {"status": "created", "node": saved.model_dump(mode="json")}
+
 @router.get("/stats")
 async def get_graph_stats():
     engine = get_graph_engine()
     return await engine.compute_metrics()
+
