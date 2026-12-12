@@ -1,76 +1,72 @@
-from typing import Dict, Any
-from .tools import MCPToolRegistry
+import json
+from typing import Dict, Any, Optional
+
+from .tools import MCPToolRegistry, ToolError
 from ..graph import get_graph_engine
+from ..core.config import settings
+
+SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
+
 
 class MCPServer:
-    """Implements Model Context Protocol JSON-RPC 2.0 interface."""
+    """Model Context Protocol (JSON-RPC 2.0) request handler, transport-independent."""
 
     def __init__(self):
-        self.graph_engine = get_graph_engine()
-        self.registry = MCPToolRegistry(self.graph_engine)
+        self.registry = MCPToolRegistry(get_graph_engine())
 
-    async def handle_json_rpc(self, request: Dict[str, Any]) -> Dict[str, Any]:
+    @staticmethod
+    def _result(req_id, result: Dict[str, Any]) -> Dict[str, Any]:
+        return {"jsonrpc": "2.0", "id": req_id, "result": result}
+
+    @staticmethod
+    def _error(req_id, code: int, message: str) -> Dict[str, Any]:
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
+
+    async def handle_json_rpc(self, request: Any) -> Optional[Dict[str, Any]]:
+        """Handle one JSON-RPC message. Returns None for notifications (no response is sent)."""
+        if not isinstance(request, dict) or request.get("jsonrpc") != "2.0" or "method" not in request:
+            return self._error(request.get("id") if isinstance(request, dict) else None, -32600, "Invalid Request")
+
         req_id = request.get("id")
-        method = request.get("method")
-        params = request.get("params", {})
+        method = request["method"]
+        params = request.get("params") or {}
+        is_notification = "id" not in request
+
+        if method.startswith("notifications/"):
+            return None
 
         if method == "initialize":
-            return {
-                "jsonrpc": "2.0",
-                "id": req_id,
-                "result": {
-                    "protocolVersion": "2024-11-05",
-                    "serverInfo": {
-                        "name": "Horus-Scientific-MCP-Server",
-                        "version": "1.0.0"
-                    },
-                    "capabilities": {
-                        "tools": {"listChanged": False}
-                    }
-                }
-            }
+            requested = params.get("protocolVersion")
+            version = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else SUPPORTED_PROTOCOL_VERSIONS[0]
+            return self._result(req_id, {
+                "protocolVersion": version,
+                "serverInfo": {"name": "horus-library", "version": settings.APP_VERSION},
+                "capabilities": {"tools": {"listChanged": False}},
+                "instructions": (
+                    "Horus Library is a research knowledge graph of papers, concepts, people and their "
+                    "intellectual lineage. Start with paper_search to get node IDs. Relationships carry an "
+                    "epistemic status: VERIFIED and INFERRED are documented; HYPOTHESIS and SPECULATION are "
+                    "unverified and must be presented as such."
+                ),
+            })
 
-        elif method == "tools/list":
-            tools = self.registry.get_tool_definitions()
-            return {
-                "jsonrpc": "2.0",
-                "id": req_id,
-                "result": {"tools": tools}
-            }
+        if method == "ping":
+            return self._result(req_id, {})
 
-        elif method == "tools/call":
-            tool_name = params.get("name")
-            arguments = params.get("arguments", {})
+        if method == "tools/list":
+            return self._result(req_id, {"tools": self.registry.get_tool_definitions()})
+
+        if method == "tools/call":
+            name = params.get("name")
             try:
-                res = await self.registry.execute_tool(tool_name, arguments)
-                return {
-                    "jsonrpc": "2.0",
-                    "id": req_id,
-                    "result": {
-                        "content": [
-                            {"type": "text", "text": str(res)}
-                        ],
-                        "structured_data": res
-                    }
-                }
+                data = await self.registry.execute_tool(name, params.get("arguments") or {})
+                text = json.dumps(data, default=str, ensure_ascii=False, indent=1)
+                return self._result(req_id, {"content": [{"type": "text", "text": text}], "isError": False})
+            except ToolError as e:
+                return self._result(req_id, {"content": [{"type": "text", "text": str(e)}], "isError": True})
             except Exception as e:
-                return {
-                    "jsonrpc": "2.0",
-                    "id": req_id,
-                    "error": {
-                        "code": -32603,
-                        "message": str(e)
-                    }
-                }
+                return self._result(req_id, {"content": [{"type": "text", "text": f"Tool '{name}' failed: {e}"}], "isError": True})
 
-        elif method == "ping":
-            return {"jsonrpc": "2.0", "id": req_id, "result": "pong"}
-
-        return {
-            "jsonrpc": "2.0",
-            "id": req_id,
-            "error": {
-                "code": -32601,
-                "message": f"Method '{method}' not found"
-            }
-        }
+        if is_notification:
+            return None
+        return self._error(req_id, -32601, f"Method '{method}' not found")

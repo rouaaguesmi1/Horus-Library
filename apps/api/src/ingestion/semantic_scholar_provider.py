@@ -1,7 +1,17 @@
 import os
 import httpx
-from typing import List, Optional
-from .base import BasePaperProvider, RawPaper
+from typing import List, Optional, Dict, Any
+from .base import BasePaperProvider, RawPaper, SearchFilters
+
+# Semantic Scholar's own fields of study; a subject naming one becomes a native filter
+S2_FIELDS = [
+    "Computer Science", "Medicine", "Chemistry", "Biology", "Materials Science", "Physics", "Geology",
+    "Psychology", "Art", "History", "Geography", "Sociology", "Business", "Political Science", "Economics",
+    "Philosophy", "Mathematics", "Engineering", "Environmental Science", "Agricultural and Food Sciences",
+    "Education", "Law", "Linguistics",
+]
+_SEARCH_FIELDS = "title,authors,year,abstract,citationCount,externalIds,url,publicationTypes,isOpenAccess,venue"
+from ..core.config import settings
 
 class SemanticScholarProvider(BasePaperProvider):
     """
@@ -11,15 +21,43 @@ class SemanticScholarProvider(BasePaperProvider):
     BASE_URL = "https://api.semanticscholar.org/graph/v1"
 
     def __init__(self, api_key: Optional[str] = None):
-        self.api_key = api_key or os.getenv("SEMANTIC_SCHOLAR_API_KEY", "")
+        # settings reads .env; os.getenv alone would miss keys defined there
+        self.api_key = api_key or settings.SEMANTIC_SCHOLAR_API_KEY or os.getenv("SEMANTIC_SCHOLAR_API_KEY", "")
 
-    async def search(self, query: str, limit: int = 10) -> List[RawPaper]:
+    name = "Semantic Scholar"
+
+    def cannot_honor(self, filters: Optional[SearchFilters]) -> Optional[str]:
+        if filters and filters.work_type == "preprint":
+            return "Semantic Scholar cannot select preprints"
+        return None
+
+    @staticmethod
+    def build_params(query: str, limit: int, filters: Optional[SearchFilters]) -> Dict[str, Any]:
+        params: Dict[str, Any] = {"query": query, "limit": min(max(limit, 1), 100), "fields": _SEARCH_FIELDS}
+        if filters:
+            if filters.year_from or filters.year_to:
+                params["year"] = f"{filters.year_from or ''}-{filters.year_to or ''}"
+            if filters.min_citations:
+                params["minCitationCount"] = filters.min_citations
+            if filters.open_access:
+                params["openAccessPdf"] = ""
+            if filters.work_type == "review":
+                params["publicationTypes"] = "Review"
+            elif filters.work_type == "article":
+                params["publicationTypes"] = "JournalArticle"
+            if filters.subject:
+                match = next((f for f in S2_FIELDS if f.lower() == filters.subject.strip().lower()), None)
+                if match:
+                    params["fieldsOfStudy"] = match
+                else:
+                    params["query"] = f"{query} {filters.subject}"
+        return params
+
+    async def search(self, query: str, limit: int = 10, filters: Optional[SearchFilters] = None) -> List[RawPaper]:
+        if self.cannot_honor(filters):
+            return []
         url = f"{self.BASE_URL}/paper/search"
-        params = {
-            "query": query,
-            "limit": limit,
-            "fields": "title,authors,year,abstract,citationCount,references,externalIds"
-        }
+        params = self.build_params(query, limit, filters)
         headers = {}
         if self.api_key:
             headers["x-api-key"] = self.api_key
@@ -45,7 +83,7 @@ class SemanticScholarProvider(BasePaperProvider):
         clean_id = paper_id.replace("s2:", "").strip()
         url = f"{self.BASE_URL}/paper/{clean_id}"
         params = {
-            "fields": "title,authors,year,abstract,citationCount,references,externalIds"
+            "fields": "title,authors,year,abstract,citationCount,references,externalIds,url"
         }
         headers = {}
         if self.api_key:
@@ -63,17 +101,18 @@ class SemanticScholarProvider(BasePaperProvider):
     def _map_item(self, item: dict) -> Optional[RawPaper]:
         try:
             title = item.get("title") or "Untitled Paper"
-            authors = [a.get("name", "Unknown") for a in item.get("authors", [])]
+            authors = [a.get("name", "Unknown") for a in item.get("authors") or []]
             year = item.get("year")
             abstract = item.get("abstract") or ""
-            citation_count = item.get("citationCount", 0)
+            citation_count = item.get("citationCount") or 0
 
             ext_ids = item.get("externalIds") or {}
             doi = ext_ids.get("DOI")
             arxiv_id = ext_ids.get("ArXiv")
 
+            types = item.get("publicationTypes") or []
             references = [
-                r.get("paperId") for r in item.get("references", [])
+                r.get("paperId") for r in item.get("references") or []
                 if r.get("paperId")
             ]
 
@@ -84,9 +123,16 @@ class SemanticScholarProvider(BasePaperProvider):
                 abstract=abstract,
                 doi=doi,
                 arxiv_id=arxiv_id,
+                url=item.get("url"),
                 citation_count=citation_count,
                 references=references,
-                metadata={"s2_paper_id": item.get("paperId")}
+                venue_or_journal=item.get("venue") or None,
+                metadata={
+                    "s2_paper_id": item.get("paperId"),
+                    "provider": "semantic_scholar",
+                    "is_oa": item.get("isOpenAccess") if "isOpenAccess" in item else None,
+                    "work_type": "review" if "Review" in types else "article" if "JournalArticle" in types else None,
+                }
             )
         except Exception as e:
             print(f"[SemanticScholarProvider] Map error: {e}")

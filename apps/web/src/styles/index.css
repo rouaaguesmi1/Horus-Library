@@ -1,100 +1,470 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;600&family=Fira+Code:wght@400;500&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ══════════════════════════════════════════════════════════════════════════
+   HORUS LIBRARY · design tokens
+   Gold is reserved for illumination: importance, discovery, established knowledge.
+   ══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --obsidian: #08060D;
+  --temple-black: #0C0812;
+  --midnight: #130B20;
+  --surface: #1B1029;
+  --gold: #C69B42;
+  --gold-divine: #E6C979;
+  --bronze: #80602D;
+  --warm-light: #F4DFA4;
+  --violet: #9874D1;
+  --lavender: #B99AE8;
+  --amber: #D89A42;
+  --coral: #D66C70;
+  --emerald: #75CBA4;
+  --ink: #E9E1CF;
+  --ink-soft: #B9AE97;
+  --ink-faint: #7E735F;
+  --line: rgba(230, 201, 121, 0.14);
+  --line-strong: rgba(230, 201, 121, 0.32);
+  --ease-temple: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --font-glyph: 'Noto Sans Egyptian Hieroglyphs', 'Segoe UI Historic', serif;
+}
+
 @layer base {
   body {
-    background-color: #0a0806;
-    color: #E8D5A3;
+    background-color: var(--obsidian);
+    color: var(--ink);
     overflow: hidden;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 1.5px solid var(--gold-divine);
+    outline-offset: 2px;
+    border-radius: 999px;
   }
 }
 
-/* Egyptian geometric background */
-.egypt-grid {
-  background-image:
-    linear-gradient(rgba(212,175,55,0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(212,175,55,0.03) 1px, transparent 1px);
-  background-size: 40px 40px;
-}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(230, 201, 121, 0.18); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(230, 201, 121, 0.4); }
 
-/* Gold glow border utility */
-.gold-border {
-  border-color: rgba(212,175,55,0.3);
-  box-shadow: 0 0 12px rgba(212,175,55,0.08), inset 0 0 12px rgba(212,175,55,0.04);
-}
+input:focus, select:focus, textarea:focus { outline: none; }
 
-/* Gold shimmer text */
+/* ─── Legacy helpers still used by some panels ─────────────────────────── */
+.egypt-grid { background-image: none; }
 .gold-text {
-  background: linear-gradient(135deg, #C9A84C, #F0C040, #D4AF37, #C9A84C);
-  background-size: 200% auto;
+  background: linear-gradient(135deg, var(--gold), var(--gold-divine));
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.animate-fade-in { animation: fadeIn 0.45s var(--ease-temple); }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ─── Epistemic badges ─────────────────────────────────────────────────── */
+.badge-verified, .badge-inferred, .badge-hypothesis, .badge-speculation, .badge-user {
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 0.04em;
+}
+.badge-verified    { background: rgba(230, 201, 121, 0.10); color: var(--gold-divine); border: 1px solid rgba(230, 201, 121, 0.35); }
+.badge-inferred    { background: rgba(152, 116, 209, 0.12); color: var(--lavender);    border: 1px solid rgba(152, 116, 209, 0.38); }
+.badge-hypothesis  { background: rgba(216, 154, 66, 0.10);  color: var(--amber);       border: 1px dashed rgba(216, 154, 66, 0.5); }
+.badge-speculation { background: rgba(214, 108, 112, 0.10); color: var(--coral);       border: 1px dashed rgba(214, 108, 112, 0.5); }
+.badge-user        { background: rgba(117, 203, 164, 0.10); color: var(--emerald);     border: 1px solid rgba(117, 203, 164, 0.4); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   PRIMITIVES
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Rite: the cartouche-shaped action. No boxes: a rounded seal-ring outline that warms with light. */
+.btn-rite {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.42rem 1.05rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  transition: color 0.4s var(--ease-temple), border-color 0.4s var(--ease-temple), background 0.5s var(--ease-temple), box-shadow 0.5s var(--ease-temple);
+  cursor: pointer;
+  white-space: nowrap;
+}
+/* the cartouche knot: a short vertical bar at the end of the ring */
+.btn-rite::after {
+  content: '';
+  position: absolute;
+  right: 7px;
+  top: 28%;
+  bottom: 28%;
+  width: 1px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 0.4s var(--ease-temple);
+}
+.btn-rite:hover:not(:disabled) {
+  color: var(--warm-light);
+  border-color: rgba(230, 201, 121, 0.6);
+  background: radial-gradient(ellipse at 50% 120%, rgba(230, 201, 121, 0.16), transparent 70%);
+  box-shadow: 0 0 22px rgba(230, 201, 121, 0.12);
+}
+.btn-rite:hover:not(:disabled)::after { opacity: 0.45; }
+.btn-rite:disabled { opacity: 0.45; cursor: default; }
+.btn-rite--gold { color: var(--gold-divine); border-color: rgba(230, 201, 121, 0.5); background: rgba(230, 201, 121, 0.06); }
+.btn-rite--violet { color: var(--lavender); border-color: rgba(152, 116, 209, 0.45); }
+.btn-rite--violet:hover:not(:disabled) { color: #E6D9FA; border-color: rgba(185, 154, 232, 0.8); background: radial-gradient(ellipse at 50% 120%, rgba(152, 116, 209, 0.2), transparent 70%); box-shadow: 0 0 22px rgba(152, 116, 209, 0.18); }
+.btn-rite--danger { color: var(--coral); border-color: rgba(214, 108, 112, 0.4); }
+.btn-rite--danger:hover:not(:disabled) { color: #F2B4B6; border-color: rgba(214, 108, 112, 0.8); background: radial-gradient(ellipse at 50% 120%, rgba(214, 108, 112, 0.16), transparent 70%); box-shadow: none; }
+.btn-rite--quiet { border-color: transparent; color: var(--ink-soft); padding-left: 0.6rem; padding-right: 0.6rem; }
+.btn-rite--quiet:hover:not(:disabled) { border-color: var(--line); }
+.btn-rite--sm { padding: 0.25rem 0.75rem; font-size: 0.6875rem; }
+
+/* Seal: a circular instrument (zoom, close, icons) */
+.btn-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(12, 8, 18, 0.55);
+  color: var(--ink-soft);
+  transition: all 0.4s var(--ease-temple);
+  cursor: pointer;
+}
+.btn-seal:hover:not(:disabled) {
+  color: var(--warm-light);
+  border-color: rgba(230, 201, 121, 0.55);
+  box-shadow: 0 0 16px rgba(230, 201, 121, 0.18), inset 0 0 10px rgba(230, 201, 121, 0.08);
+}
+.btn-seal--sm { width: 1.7rem; height: 1.7rem; }
+.btn-seal:disabled { opacity: 0.4; }
+
+/* Fields: inscribed lines rather than boxes */
+.field-rite {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line-strong);
+  padding: 0.4rem 0.15rem;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  transition: border-color 0.4s var(--ease-temple), box-shadow 0.4s var(--ease-temple);
+}
+.field-rite::placeholder { color: var(--ink-faint); }
+.field-rite:focus { border-bottom-color: var(--gold-divine); box-shadow: 0 6px 12px -10px rgba(230, 201, 121, 0.6); }
+select.field-rite { cursor: pointer; padding-right: 1.25rem; }
+select.field-rite option { background: var(--midnight); color: var(--ink); }
+.field-label {
+  display: block;
+  font-size: 0.625rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-bottom: 0.15rem;
+}
+
+/* Chamber header: eyebrow numeral + ceremonial title */
+.chamber-eyebrow {
+  font-family: 'Cinzel', serif;
+  font-size: 0.625rem;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: #B39257; /* bronze lifted to stay legible at this size (≈5.8:1 on temple black) */
+}
+.chamber-title {
+  font-family: 'Cinzel', serif;
+  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: 0.16em;
+  color: var(--ink);
+}
+.editorial { font-family: 'Cormorant Garamond', Georgia, serif; }
+.telemetry { font-family: 'JetBrains Mono', monospace; font-size: 0.6875rem; letter-spacing: 0.02em; }
+
+/* Gold divider with a central lozenge */
+.gold-divider { display: flex; align-items: center; gap: 0.6rem; color: var(--gold); }
+.gold-divider::before, .gold-divider::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--line-strong), transparent); }
+
+/* Surfaces */
+.surface {
+  background: linear-gradient(180deg, rgba(27, 16, 41, 0.82), rgba(19, 11, 32, 0.82));
+  border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.surface-deep { background: rgba(12, 8, 18, 0.78); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+
+/* Inscription: content set like a carved line of text, not a card */
+.inscription { position: relative; padding-left: 1rem; }
+.inscription::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0.3rem; bottom: 0.3rem;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, var(--line-strong), transparent);
+  transition: background 0.5s var(--ease-temple);
+}
+.inscription:hover::before { background: linear-gradient(180deg, transparent, var(--gold-divine), transparent); }
+
+/* Chamber transitions */
+.chamber-enter { animation: chamberIn 0.7s var(--ease-temple); }
+@keyframes chamberIn {
+  from { opacity: 0; filter: brightness(1.5) blur(3px); }
+  to { opacity: 1; filter: none; }
+}
+
+/* Thoth's seal: a ring of light that turns slowly around the Eye */
+.seal-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(244, 223, 164, 0.9) 40deg, transparent 90deg, transparent 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+  animation: sealTurn 6s linear infinite;
+}
+@keyframes sealTurn { to { transform: rotate(360deg); } }
+
+/* Inspector dock: a side chamber on wide screens, a drawer on narrow ones */
+.inspector-dock { display: flex; height: 100%; flex-shrink: 0; }
+@media (max-width: 1100px) {
+  .inspector-dock {
+    position: absolute;
+    right: 0; top: 0; bottom: 0;
+    z-index: 25;
+    box-shadow: -30px 0 60px rgba(0, 0, 0, 0.6);
+  }
+  .inspector-dock--empty { display: none; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   RA'S BLESSING: brand motion
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.font-hieroglyph {
+  font-family: 'Noto Sans Egyptian Hieroglyphs', 'Segoe UI Historic', serif;
+}
+
+/* Gold that catches the light */
+.gold-shimmer {
+  background: linear-gradient(100deg, #80602D 0%, #C69B42 25%, #F4DFA4 45%, #E6C979 60%, #80602D 100%);
+  background-size: 250% auto;
   -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
   background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: goldSweep 6s linear infinite;
+}
+@keyframes goldSweep {
+  0% { background-position: 150% center; }
+  100% { background-position: -100% center; }
 }
 
-/* Egyptian divider */
-.egypt-divider {
+/* Eye of Horus */
+.wedjat-glow {
+  filter: drop-shadow(0 0 6px rgba(240, 192, 64, 0.45));
+  animation: wedjatBreath 4.5s ease-in-out infinite;
+}
+@keyframes wedjatBreath {
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(240, 192, 64, 0.35)); }
+  50% { filter: drop-shadow(0 0 12px rgba(255, 215, 120, 0.75)); }
+}
+.wedjat-draw {
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  animation: wedjatDraw 1.1s cubic-bezier(0.6, 0, 0.3, 1) forwards;
+}
+@keyframes wedjatDraw { to { stroke-dashoffset: 0; } }
+.wedjat-iris-in {
+  transform-origin: 57px 34px;
+  transform: scale(0);
+  animation: irisIn 0.6s 1.3s cubic-bezier(0.3, 1.6, 0.5, 1) forwards;
+}
+@keyframes irisIn { to { transform: scale(1); } }
+
+/* Opening sequence */
+.ra-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: radial-gradient(ellipse at 50% 120%, #2a1408 0%, #0d0718 45%, #030207 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  transition: opacity 0.9s ease, filter 0.9s ease;
+}
+.ra-splash-leave { opacity: 0; filter: brightness(2.2) blur(6px); pointer-events: none; }
+.ra-splash-sun {
+  position: absolute;
+  left: 50%;
+  bottom: -38vmin;
+  width: 64vmin;
+  height: 64vmin;
+  transform: translateX(-50%);
+  opacity: 0;
+  animation: sunRise 2.6s 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+/* first, a distant point of golden light */
+.ra-splash-spark {
+  position: absolute;
+  left: 50%;
+  bottom: 22vmin;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: #FFF6DA;
+  box-shadow: 0 0 20px 6px rgba(244, 223, 164, 0.8), 0 0 80px 30px rgba(198, 155, 66, 0.35);
+  opacity: 0;
+  animation: sparkIn 1.1s ease-out forwards;
+}
+@keyframes sparkIn {
+  0% { opacity: 0; transform: scale(0.2); }
+  60% { opacity: 1; transform: scale(1.4); }
+  100% { opacity: 0; transform: scale(3); }
+}
+@keyframes sunRise { from { opacity: 0; } to { opacity: 1; bottom: -14vmin; } }
+.ra-splash-disk {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 38%, #fff6d6 0%, #F0C040 38%, #c76a1c 78%, rgba(150, 60, 10, 0) 100%);
+  box-shadow: 0 0 120px 40px rgba(240, 160, 50, 0.35), 0 0 300px 120px rgba(212, 120, 40, 0.18);
+}
+.ra-splash-rays {
+  position: absolute;
+  inset: -70%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 215, 120, 0.16) 0deg 3deg, rgba(255, 215, 120, 0) 3deg 15deg);
+  -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 18%, transparent 68%);
+  opacity: 0;
+  animation: raysOpen 2.4s 0.6s ease-out forwards, raysTurn 40s linear infinite;
+}
+@keyframes raysOpen { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes raysTurn { to { rotate: 360deg; } }
+.ra-splash-horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22vmin;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(212,175,55,0.4), transparent);
-  margin: 0.5rem 0;
+  background: linear-gradient(90deg, transparent, rgba(240, 192, 64, 0.8), transparent);
+  box-shadow: 0 0 18px rgba(240, 192, 64, 0.6);
+  transform: scaleX(0);
+  animation: horizonOpen 1.4s 0.4s ease-out forwards;
 }
-
-/* Custom scrollbar */
-::-webkit-scrollbar { width: 4px; height: 4px; }
-::-webkit-scrollbar-track { background: #0a0806; }
-::-webkit-scrollbar-thumb {
-  background: rgba(212,175,55,0.3);
-  border-radius: 2px;
+@keyframes horizonOpen { to { transform: scaleX(1); } }
+.ra-splash-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-top: -10vmin;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(212,175,55,0.6);
+.ra-splash-title {
+  font-family: 'Cinzel Decorative', 'Cinzel', serif;
+  font-size: clamp(32px, 6vw, 72px);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  opacity: 0;
+  animation: titleIn 1.2s 1.4s ease-out forwards, goldSweep 6s linear infinite;
 }
-
-/* Epistemic badges - Egyptian edition */
-.badge-verified {
-  background: rgba(212,175,55,0.12);
+@keyframes titleIn {
+  from { opacity: 0; letter-spacing: 0.6em; filter: blur(8px); }
+  to { opacity: 1; letter-spacing: 0.18em; filter: blur(0); }
+}
+.ra-splash-tagline {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(12px, 1.6vw, 18px);
+  letter-spacing: 0.45em;
+  text-transform: uppercase;
+  color: #E8D5A3;
+  opacity: 0;
+  animation: fadeUp 1s 2.1s ease-out forwards;
+}
+.ra-splash-cartouche {
+  font-family: 'Noto Sans Egyptian Hieroglyphs', 'Segoe UI Historic', serif;
+  font-size: 26px;
   color: #D4AF37;
-  border: 1px solid rgba(212,175,55,0.35);
+  padding: 4px 22px;
+  border: 1.5px solid rgba(212, 175, 55, 0.6);
+  border-radius: 999px;
+  letter-spacing: 0.2em;
+  text-shadow: 0 0 10px rgba(240, 192, 64, 0.6);
+  opacity: 0;
+  animation: fadeUp 1s 2.5s ease-out forwards;
 }
-.badge-inferred {
-  background: rgba(124,58,237,0.15);
-  color: #c084fc;
-  border: 1px solid rgba(124,58,237,0.3);
+.ra-splash-skip {
+  position: absolute;
+  bottom: 18px;
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(232, 213, 163, 0.35);
 }
-.badge-hypothesis {
-  background: rgba(180,83,9,0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(180,83,9,0.3);
-}
-.badge-speculation {
-  background: rgba(190,18,60,0.15);
-  color: #fb7185;
-  border: 1px solid rgba(190,18,60,0.3);
-}
-
-/* Fade in animation */
-.animate-fade-in {
-  animation: fadeIn 0.4s ease;
-}
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(6px); }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Egyptian panel style */
-.egypt-panel {
-  background: #130a24;
-  border: 1px solid rgba(212,175,55,0.2);
-  box-shadow: 0 4px 24px rgba(0,0,0,0.5), 0 0 0 1px rgba(212,175,55,0.05);
+/* Glass panels that let Ra's light through */
+.ra-glass {
+  background: rgba(13, 8, 22, 0.72);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
 }
 
-/* Glowing select/focus for inputs */
-input:focus, select:focus, textarea:focus {
-  outline: none;
-  border-color: rgba(212,175,55,0.5) !important;
-  box-shadow: 0 0 0 2px rgba(212,175,55,0.1);
+/* A burst of light when Thoth finishes writing */
+.ra-blessing-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 0%, rgba(255, 215, 120, 0.35), transparent 60%);
+  animation: blessing 1.8s ease-out forwards;
+}
+@keyframes blessing {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* The river beneath the bridges drifts slowly */
+.river-wave {
+  stroke-dasharray: 14 22;
+  animation: riverDrift 9s linear infinite;
+}
+@keyframes riverDrift { to { stroke-dashoffset: -360; } }
+
+/* A harvested paper rises into the observatory sky */
+.star-birth { transform-box: fill-box; animation: starBirth 1.1s var(--ease-temple) both; }
+@keyframes starBirth { 0% { opacity: 0; transform: scale(0.2); } 60% { opacity: 1; transform: scale(1.25); } 100% { transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gold-shimmer, .wedjat-glow, .wedjat-light, .ra-splash-rays, .seal-ring, .chamber-enter, .river-wave, .star-birth { animation: none !important; }
+}
+
+/* Light travelling through the Eye's geometry */
+.wedjat-light {
+  stroke-dasharray: 16 260;
+  stroke-dashoffset: 276;
+  animation: wedjatLight 5.5s var(--ease-temple) infinite;
+  mix-blend-mode: screen;
+}
+.wedjat-light--fast { animation-duration: 1.8s; }
+@keyframes wedjatLight {
+  0% { stroke-dashoffset: 276; opacity: 0; }
+  10% { opacity: 1; }
+  60% { opacity: 1; }
+  75%, 100% { stroke-dashoffset: 0; opacity: 0; }
 }

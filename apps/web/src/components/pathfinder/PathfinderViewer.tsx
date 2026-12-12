@@ -1,304 +1,277 @@
-import React, { useState, useEffect } from 'react';
-import { Compass, ArrowRight, Sparkles, AlertCircle, ArrowDown } from 'lucide-react';
-import { GraphNode, PathfinderResult } from '../../lib/types';
-import { api } from '../../lib/api';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Compass, ArrowLeftRight, Repeat } from 'lucide-react';
+import { GraphNode, PathfinderResult, PathfinderStep } from '../../lib/types';
+import { api, errorMessage } from '../../lib/api';
+import { ChamberHeader, EpistemicBadge, EyeLoader, TempleEmpty, EPISTEMIC_COLOR } from '../brand/primitives';
 
 interface PathfinderViewerProps {
   nodes: GraphNode[];
   onSelectNode: (node: GraphNode) => void;
+  /** Set from the command palette or elsewhere; a new nonce triggers a run. */
+  request?: { sourceId: string; targetId: string; nonce: number } | null;
 }
 
-export const PathfinderViewer: React.FC<PathfinderViewerProps> = ({ nodes, onSelectNode }) => {
-  const [sourceId, setSourceId] = useState<string>('field:cybernetics');
-  const [targetId, setTargetId] = useState<string>('concept:ai_agent');
-  const [result, setResult] = useState<PathfinderResult | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
+const DEFAULT_SOURCE = 'field:cybernetics';
+const DEFAULT_TARGET = 'concept:ai_agent';
 
-  // Auto-run default pathfinder
-  useEffect(() => {
-    if (nodes.length > 0) {
-      handleSearch();
-    }
+// Entities worth tracing between: skip personal notes and author records
+const TRACEABLE_EXCLUDE = new Set(['Note', 'Author', 'Tag', 'Keyword']);
+
+const pretty = (relation: string) => relation.replace(/_/g, ' ').toLowerCase();
+
+/** How each kind of link is drawn along the journey: certainty is never implied by style. */
+const SEGMENT_STYLE: Record<string, React.CSSProperties> = {
+  VERIFIED: { borderLeft: `2px solid ${EPISTEMIC_COLOR.VERIFIED}`, boxShadow: '-3px 0 10px -4px rgba(230,201,121,0.6)' },
+  INFERRED: { borderLeft: `2px solid ${EPISTEMIC_COLOR.INFERRED}` },
+  HYPOTHESIS: { borderLeft: `2px dashed ${EPISTEMIC_COLOR.HYPOTHESIS}` },
+  SPECULATION: { borderLeft: `2px dotted ${EPISTEMIC_COLOR.SPECULATION}` },
+  USER_DEFINED: { borderLeft: `2px dashed ${EPISTEMIC_COLOR.USER_DEFINED}` },
+};
+
+/* An origin or destination: an illuminated sun on the line of the journey. */
+const Anchor: React.FC<{ node: GraphNode; role: 'Origin' | 'Destination'; onSelect: (n: GraphNode) => void }> = ({ node, role, onSelect }) => (
+  <div className="flex items-center gap-5">
+    <div className="w-12 flex justify-center flex-shrink-0">
+      <span
+        className="block w-6 h-6 rounded-full"
+        style={{
+          background: 'radial-gradient(circle at 40% 35%, #F4DFA4, #C69B42 55%, #80602D)',
+          boxShadow: '0 0 0 4px rgba(230,201,121,0.12), 0 0 28px rgba(244,223,164,0.55)',
+        }}
+        aria-hidden="true"
+      />
+    </div>
+    <div className="min-w-0">
+      <div className="chamber-eyebrow">{role}</div>
+      <button onClick={() => onSelect(node)} className="font-display text-xl md:text-2xl text-gold-light hover:text-gold-divine text-left tracking-wide">
+        {node.name}
+      </button>
+      <div className="telemetry text-ink-faint mt-0.5">
+        {[node.temporal_anchor, node.domain, node.type].filter(Boolean).join(' · ')}
+      </div>
+    </div>
+  </div>
+);
+
+/* A milestone reached part-way along the journey. */
+const Milestone: React.FC<{ node: GraphNode; hop: number; onSelect: (n: GraphNode) => void }> = ({ node, hop, onSelect }) => (
+  <div className="flex items-center gap-5">
+    <div className="w-12 flex justify-center flex-shrink-0">
+      <span className="w-4 h-4 rounded-full flex items-center justify-center bg-temple-black border border-gold-ancient/70 shadow-[0_0_10px_rgba(230,201,121,0.35)]" aria-hidden="true">
+        <span className="w-1.5 h-1.5 rounded-full bg-gold-divine" />
+      </span>
+    </div>
+    <div className="min-w-0">
+      <div className="telemetry text-ink-faint">Milestone {hop}</div>
+      <button onClick={() => onSelect(node)} className="editorial text-lg text-ink hover:text-gold-divine text-left">
+        {node.name}
+      </button>
+      <span className="telemetry text-ink-faint ml-2">{[node.temporal_anchor, node.domain].filter(Boolean).join(' · ')}</span>
+    </div>
+  </div>
+);
+
+/* The stretch of road between two stations, drawn in the link's epistemic style. */
+const Segment: React.FC<{ step: PathfinderStep }> = ({ step }) => {
+  const status = step.edge?.epistemic_status || 'INFERRED';
+  const color = EPISTEMIC_COLOR[status] || EPISTEMIC_COLOR.INFERRED;
+  return (
+    <div className="flex gap-5">
+      <div className="w-12 flex justify-center flex-shrink-0">
+        <div className="h-full min-h-[5rem]" style={SEGMENT_STYLE[status] || SEGMENT_STYLE.INFERRED} />
+      </div>
+      <div className="py-4 pr-2 space-y-2 min-w-0 flex-1">
+        {step.edge && (
+          <div className="flex items-center flex-wrap gap-2">
+            <span className="telemetry uppercase tracking-[0.14em]" style={{ color }}>{pretty(step.edge.relation)}</span>
+            <EpistemicBadge status={step.edge.epistemic_status} confidence={step.edge.confidence} />
+            {step.traversed_against_direction && (
+              <span className="telemetry flex items-center gap-1 text-ink-faint" title="The recorded relationship points the other way; the path follows it backwards.">
+                <ArrowLeftRight className="w-3 h-3" /> followed in reverse
+              </span>
+            )}
+          </div>
+        )}
+        <p className="editorial text-[15px] leading-relaxed text-ink-soft italic max-w-2xl">{step.transition_explanation}</p>
+      </div>
+    </div>
+  );
+};
+
+export const PathfinderViewer: React.FC<PathfinderViewerProps> = ({ nodes, onSelectNode, request }) => {
+  const [sourceId, setSourceId] = useState<string>(request?.sourceId || DEFAULT_SOURCE);
+  const [targetId, setTargetId] = useState<string>(request?.targetId || DEFAULT_TARGET);
+  const [maxDepth, setMaxDepth] = useState<number>(7);
+  const [result, setResult] = useState<PathfinderResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const runCounter = useRef(0);
+  const autoRan = useRef(false);
+
+  const options = useMemo(() => {
+    const list = nodes.filter(n => !TRACEABLE_EXCLUDE.has(n.type));
+    return [...list].sort((a, b) => a.name.localeCompare(b.name));
   }, [nodes]);
 
-  const handleSearch = async () => {
-    if (!sourceId || !targetId) return;
+  const knownIds = useMemo(() => new Set(options.map(n => n.id)), [options]);
+
+  const runSearch = async (src: string, tgt: string) => {
+    if (!src || !tgt) return;
+    if (src === tgt) {
+      setError('Choose two different entities.');
+      setResult(null);
+      return;
+    }
+    const runId = ++runCounter.current;
     setLoading(true);
+    setError(null);
     try {
-      const res = await api.findIntellectualPath(sourceId, targetId);
-      setResult(res);
+      const res = await api.findIntellectualPath(src, tgt, maxDepth);
+      if (runId === runCounter.current) setResult(res);
     } catch (e) {
-      console.error(e);
+      if (runId === runCounter.current) {
+        setResult(null);
+        setError(errorMessage(e));
+      }
     } finally {
-      setLoading(false);
+      if (runId === runCounter.current) setLoading(false);
     }
   };
 
+  // Run on external requests (command palette)
+  useEffect(() => {
+    if (!request) return;
+    setSourceId(request.sourceId);
+    setTargetId(request.targetId);
+    autoRan.current = true;
+    runSearch(request.sourceId, request.targetId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request?.nonce]);
+
+  // Run the default example once, as soon as the graph is available
+  useEffect(() => {
+    if (autoRan.current || nodes.length === 0) return;
+    autoRan.current = true;
+    const src = knownIds.has(sourceId) ? sourceId : options[0]?.id;
+    const tgt = knownIds.has(targetId) ? targetId : options[options.length - 1]?.id;
+    if (src && tgt) {
+      setSourceId(src);
+      setTargetId(tgt);
+      runSearch(src, tgt);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes.length]);
+
+  const renderSelect = (id: string, value: string, onChange: (v: string) => void) => (
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="field-rite w-full">
+      {!knownIds.has(value) && value && <option value={value}>{value}</option>}
+      {options.map(n => (
+        <option key={n.id} value={n.id}>
+          {n.name}{n.temporal_anchor ? ` (${n.temporal_anchor})` : ''} · {n.domain}
+        </option>
+      ))}
+    </select>
+  );
+
+  const steps = result?.success ? result.steps || [] : [];
+
   return (
-    <div
-      className="w-full h-full flex flex-col select-none overflow-hidden"
-      style={{ background: '#0a0806', color: '#E8D5A3' }}
-    >
-      {/* Controls Bar */}
-      <div
-        className="p-4 space-y-3"
-        style={{
-          background: '#130a24',
-          borderBottom: '1px solid rgba(212,175,55,0.2)',
-        }}
-      >
-        <div className="flex items-center space-x-2">
-          <Compass className="w-4 h-4" style={{ color: '#D4AF37' }} />
-          <h2
-            className="text-xs font-semibold uppercase tracking-widest"
-            style={{ color: '#C9A84C', fontFamily: 'serif', letterSpacing: '0.18em' }}
+    <div className="w-full h-full flex flex-col overflow-hidden text-ink">
+      <ChamberHeader numeral="III" name="Pathfinder" title="Trace the lineage of an idea">
+        <form
+          className="flex flex-wrap items-end gap-x-5 gap-y-3"
+          onSubmit={(e) => { e.preventDefault(); runSearch(sourceId, targetId); }}
+        >
+          <div className="flex-1 min-w-[200px]">
+            <label htmlFor="pf-origin" className="field-label">Origin</label>
+            {renderSelect('pf-origin', sourceId, setSourceId)}
+          </div>
+          <button
+            type="button"
+            onClick={() => { setSourceId(targetId); setTargetId(sourceId); }}
+            title="Swap origin and destination"
+            aria-label="Swap origin and destination"
+            className="btn-seal btn-seal--sm mb-0.5"
           >
-            ⊕ Research Pathfinder — Lineage Navigation
-          </h2>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Source selector */}
+            <Repeat className="w-3.5 h-3.5" />
+          </button>
           <div className="flex-1 min-w-[200px]">
-            <label
-              className="text-[10px] font-mono uppercase block mb-1"
-              style={{ color: '#9d8060', letterSpacing: '0.12em' }}
-            >
-              Origin Paradigm / Node (A)
-            </label>
-            <select
-              value={sourceId}
-              onChange={(e) => setSourceId(e.target.value)}
-              className="w-full rounded px-3 py-1.5 text-xs focus:outline-none transition-all"
-              style={{
-                background: '#0d0a10',
-                border: '1px solid rgba(212,175,55,0.25)',
-                color: '#E8D5A3',
-              }}
-              onFocus={(e) => (e.currentTarget.style.borderColor = 'rgba(212,175,55,0.6)')}
-              onBlur={(e) => (e.currentTarget.style.borderColor = 'rgba(212,175,55,0.25)')}
-            >
-              {nodes.map(n => (
-                <option key={n.id} value={n.id} style={{ background: '#130a24' }}>
-                  {n.name} ({n.domain})
-                </option>
-              ))}
+            <label htmlFor="pf-dest" className="field-label">Destination</label>
+            {renderSelect('pf-dest', targetId, setTargetId)}
+          </div>
+          <div className="w-20">
+            <label htmlFor="pf-hops" className="field-label">Max hops</label>
+            <select id="pf-hops" value={maxDepth} onChange={(e) => setMaxDepth(parseInt(e.target.value, 10))} className="field-rite w-full">
+              {[3, 4, 5, 6, 7, 8, 10].map(d => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
+          <button type="submit" disabled={loading} className="btn-rite btn-rite--gold">
+            <Compass className="w-3.5 h-3.5" />
+            <span>Trace lineage</span>
+          </button>
+        </form>
+      </ChamberHeader>
 
-          <ArrowRight className="w-4 h-4 mt-4 self-center" style={{ color: '#D4AF37' }} />
-
-          {/* Target selector */}
-          <div className="flex-1 min-w-[200px]">
-            <label
-              className="text-[10px] font-mono uppercase block mb-1"
-              style={{ color: '#9d8060', letterSpacing: '0.12em' }}
-            >
-              Destination Paradigm / Node (B)
-            </label>
-            <select
-              value={targetId}
-              onChange={(e) => setTargetId(e.target.value)}
-              className="w-full rounded px-3 py-1.5 text-xs focus:outline-none transition-all"
-              style={{
-                background: '#0d0a10',
-                border: '1px solid rgba(212,175,55,0.25)',
-                color: '#E8D5A3',
-              }}
-              onFocus={(e) => (e.currentTarget.style.borderColor = 'rgba(212,175,55,0.6)')}
-              onBlur={(e) => (e.currentTarget.style.borderColor = 'rgba(212,175,55,0.25)')}
-            >
-              {nodes.map(n => (
-                <option key={n.id} value={n.id} style={{ background: '#130a24' }}>
-                  {n.name} ({n.domain})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Search button */}
-          <div className="mt-4">
-            <button
-              onClick={handleSearch}
-              disabled={loading}
-              className="px-4 py-1.5 rounded text-xs font-semibold flex items-center space-x-1.5 transition-all"
-              style={{
-                background: 'transparent',
-                border: '1px solid rgba(212,175,55,0.5)',
-                color: '#D4AF37',
-                boxShadow: loading ? 'none' : '0 0 12px rgba(212,175,55,0.2)',
-                opacity: loading ? 0.6 : 1,
-                letterSpacing: '0.06em',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = 'rgba(212,175,55,0.1)';
-                e.currentTarget.style.boxShadow = '0 0 20px rgba(212,175,55,0.35)';
-                e.currentTarget.style.borderColor = 'rgba(212,175,55,0.8)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'transparent';
-                e.currentTarget.style.boxShadow = '0 0 12px rgba(212,175,55,0.2)';
-                e.currentTarget.style.borderColor = 'rgba(212,175,55,0.5)';
-              }}
-            >
-              {loading ? (
-                <Sparkles className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Compass className="w-3.5 h-3.5" />
-              )}
-              <span>Trace Lineage</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Results View */}
-      <div className="flex-1 overflow-y-auto p-6" style={{
-        scrollbarWidth: 'thin',
-        scrollbarColor: 'rgba(212,175,55,0.3) transparent',
-      }}>
+      <div className="flex-1 overflow-y-auto px-6 py-8">
         {loading ? (
-          <div className="w-full h-64 flex items-center justify-center font-mono text-xs" style={{ color: '#C9A84C' }}>
-            <Sparkles className="w-4 h-4 animate-spin mr-2" />
-            <span style={{ letterSpacing: '0.08em' }}>Calculating multi-hop conceptual trajectory...</span>
-          </div>
-        ) : result?.success && result.steps ? (
-          <div className="max-w-3xl mx-auto space-y-4">
-            {/* Trajectory summary */}
-            <div
-              className="p-3 rounded-lg text-xs font-mono leading-relaxed"
-              style={{
-                background: 'rgba(212,175,55,0.06)',
-                border: '1px solid rgba(212,175,55,0.2)',
-                color: '#DCC580',
-              }}
-            >
-              {result.trajectory_summary}
+          <EyeLoader label="Following documented relationships" />
+        ) : result?.success && steps.length > 0 ? (
+          <div className="max-w-3xl mx-auto animate-rise">
+            <p className="editorial text-lg text-ink-soft leading-relaxed mb-2">{result.trajectory_summary}</p>
+            <div className="telemetry text-ink-faint flex flex-wrap gap-x-5 mb-2">
+              <span>{result.total_hops} hop{result.total_hops === 1 ? '' : 's'}</span>
+              {result.path_confidence != null && <span>path confidence {Math.round(result.path_confidence * 100)}%</span>}
+            </div>
+            {result.contains_unverified_links && (
+              <p className="text-sm text-epistemic-hypothesis mb-2">
+                This journey relies on at least one link that is not verified (drawn dashed or in violet). Inspect those stretches before citing it.
+              </p>
+            )}
+
+            <div className="mt-8">
+              <Anchor node={steps[0].from_node} role="Origin" onSelect={onSelectNode} />
+              {steps.map((step, idx) => (
+                <React.Fragment key={idx}>
+                  <Segment step={step} />
+                  {idx < steps.length - 1
+                    ? <Milestone node={step.to_node} hop={idx + 1} onSelect={onSelectNode} />
+                    : <Anchor node={step.to_node} role="Destination" onSelect={onSelectNode} />}
+                </React.Fragment>
+              ))}
             </div>
 
-            {/* Stepper */}
-            <div className="space-y-3">
-              {result.steps.map((step, idx) => (
-                <div key={idx} className="relative flex flex-col items-center">
-                  {/* Step card */}
-                  <div
-                    className="w-full rounded-xl shadow-lg space-y-2 transition-all"
-                    style={{
-                      background: '#160b2c',
-                      border: '1px solid rgba(212,175,55,0.12)',
-                      borderLeft: '3px solid rgba(212,175,55,0.6)',
-                      padding: '1rem',
-                    }}
-                    onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLDivElement).style.borderColor = 'rgba(212,175,55,0.4)';
-                      (e.currentTarget as HTMLDivElement).style.boxShadow = '0 0 18px rgba(212,175,55,0.1)';
-                    }}
-                    onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLDivElement).style.borderColor = 'rgba(212,175,55,0.12)';
-                      (e.currentTarget as HTMLDivElement).style.boxShadow = 'none';
-                    }}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-2">
-                        {/* Hop badge */}
-                        <span
-                          className="w-5 h-5 rounded-full font-mono text-[10px] flex items-center justify-center font-bold"
-                          style={{
-                            background: 'rgba(212,175,55,0.1)',
-                            border: '1px solid rgba(212,175,55,0.3)',
-                            color: '#D4AF37',
-                          }}
-                        >
-                          {step.hop}
-                        </span>
-                        <h4
-                          onClick={() => onSelectNode(step.from_node)}
-                          className="text-sm font-bold cursor-pointer transition-colors"
-                          style={{ color: '#F5E6C8' }}
-                          onMouseEnter={(e) => (e.currentTarget.style.color = '#D4AF37')}
-                          onMouseLeave={(e) => (e.currentTarget.style.color = '#F5E6C8')}
-                        >
-                          {step.from_node.name}
-                        </h4>
-                        <span className="text-[10px] font-mono" style={{ color: '#7a6040' }}>
-                          ({step.from_node.temporal_anchor || 'N/A'})
-                        </span>
-                      </div>
-                      {/* Domain pill */}
-                      <span
-                        className="text-[10px] font-mono px-2 py-0.5 rounded"
-                        style={{
-                          background: 'rgba(124,58,237,0.15)',
-                          color: '#a78bfa',
-                          border: '1px solid rgba(124,58,237,0.25)',
-                        }}
-                      >
-                        {step.from_node.domain}
-                      </span>
-                    </div>
-
-                    {/* Transition explanation */}
-                    <div
-                      className="p-3 rounded text-xs leading-relaxed"
-                      style={{
-                        background: '#0d0a10',
-                        border: '1px solid rgba(212,175,55,0.12)',
-                        color: '#DCC580',
-                      }}
-                    >
-                      <span className="font-semibold" style={{ color: '#C9A84C' }}>
-                        Epistemic Transition:{' '}
-                      </span>
-                      {step.transition_explanation}
-                    </div>
-
-                    <div className="flex items-center justify-end text-[11px] space-x-2 pt-1" style={{ color: '#7a6040' }}>
-                      <span>Transitions to:</span>
-                      <span
-                        onClick={() => onSelectNode(step.to_node)}
-                        className="font-semibold cursor-pointer transition-colors"
-                        style={{ color: '#C9A84C' }}
-                        onMouseEnter={(e) => {
-                          (e.currentTarget as HTMLSpanElement).style.textDecoration = 'underline';
-                          (e.currentTarget as HTMLSpanElement).style.color = '#D4AF37';
-                        }}
-                        onMouseLeave={(e) => {
-                          (e.currentTarget as HTMLSpanElement).style.textDecoration = 'none';
-                          (e.currentTarget as HTMLSpanElement).style.color = '#C9A84C';
-                        }}
-                      >
-                        {step.to_node.name}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Connector arrow */}
-                  {result.steps && idx < result.steps.length - 1 && (
-                    <div className="py-2">
-                      <ArrowDown className="w-4 h-4 animate-bounce" style={{ color: '#D4AF37' }} />
-                    </div>
-                  )}
-                </div>
-              ))}
+            <div className="mt-10 flex flex-wrap gap-x-5 gap-y-1 telemetry text-ink-faint">
+              <span><span style={{ color: EPISTEMIC_COLOR.VERIFIED }}>━</span> verified</span>
+              <span><span style={{ color: EPISTEMIC_COLOR.INFERRED }}>━</span> inferred</span>
+              <span><span style={{ color: EPISTEMIC_COLOR.HYPOTHESIS }}>╍</span> hypothesis</span>
+              <span><span style={{ color: EPISTEMIC_COLOR.SPECULATION }}>┈</span> speculation</span>
+              <span><span style={{ color: EPISTEMIC_COLOR.USER_DEFINED }}>╍</span> researcher-defined</span>
             </div>
           </div>
         ) : (
-          /* Empty / error state */
-          <div
-            className="max-w-md mx-auto p-6 rounded-xl text-center space-y-2 mt-8"
-            style={{
-              background: '#130a24',
-              border: '1px solid rgba(212,175,55,0.12)',
-            }}
+          <TempleEmpty
+            glyph={error ? '𓁹' : '𓂻'}
+            title={error ? 'The path could not be traced' : result ? 'No documented path' : 'Trace an intellectual lineage'}
           >
-            <AlertCircle className="w-8 h-8 mx-auto" style={{ color: '#C9A84C' }} />
-            <h3 className="text-sm font-semibold" style={{ color: '#E8D5A3', letterSpacing: '0.06em' }}>
-              𓂀 No Direct Path Found
-            </h3>
-            <p className="text-xs leading-relaxed" style={{ color: '#7a6040' }}>
-              {result?.message || 'Select an origin and destination node to calculate intellectual lineage.'}
-            </p>
-          </div>
+            <p>{error || result?.message || result?.error || 'Choose an origin and a destination to see how one idea led to the other through recorded relationships.'}</p>
+
+            {result?.hypothesis && (
+              <div className="mt-6 text-left p-4 rounded-2xl border border-dashed border-epistemic-hypothesis/50 bg-[rgba(216,154,66,0.05)] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="chamber-eyebrow !text-epistemic-hypothesis">Possible bridge · unverified</span>
+                  <EpistemicBadge status={result.hypothesis.epistemic_status} confidence={result.hypothesis.confidence} />
+                </div>
+                <button onClick={() => result.hypothesis && onSelectNode(result.hypothesis.bridge_node)} className="editorial text-lg text-ink hover:text-gold-divine">
+                  {result.hypothesis.bridge_node.name}
+                </button>
+                <p className="editorial italic text-ink-soft">{result.hypothesis.reasoning}</p>
+              </div>
+            )}
+
+            {result && !result.success && (
+              <p className="telemetry text-ink-faint pt-3">Try more hops, or harvest literature on both topics to fill the gap.</p>
+            )}
+          </TempleEmpty>
         )}
       </div>
     </div>

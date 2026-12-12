@@ -395,8 +395,8 @@ def get_historical_seed_data() -> Tuple[List[Node], List[Edge]]:
         # 7. Bahdanau 2014 -> Vaswani 2017
         Edge(
             id="e_bahdanau_vaswani",
-            source="paper:bahdanau_2014",
-            target="paper:vaswani_2017",
+            source="paper:vaswani_2017",
+            target="paper:bahdanau_2014",
             relation=EdgeType.BUILDS_ON,
             epistemic_status=EpistemicStatus.VERIFIED,
             confidence=0.99,
@@ -440,19 +440,84 @@ def get_historical_seed_data() -> Tuple[List[Node], List[Edge]]:
 
     return nodes, edges
 
-async def seed_knowledge_graph(graph_engine: BaseGraphEngine):
-    """Seed the knowledge graph with deep multi-disciplinary scientific history."""
-    existing_nodes = await graph_engine.list_nodes(limit=10)
-    if len(existing_nodes) > 5:
-        # Already seeded
-        return
-
+def get_full_seed_data() -> Tuple[List[Node], List[Edge]]:
+    from .lineage_seed import get_lineage_seed
     nodes, edges = get_historical_seed_data()
-    for node in nodes:
-        await graph_engine.add_node(node)
+    extra_nodes, extra_edges = get_lineage_seed()
+    return nodes + extra_nodes, edges + extra_edges
 
-    for edge in edges:
-        await graph_engine.add_edge(edge)
+
+async def seed_knowledge_graph(graph_engine: BaseGraphEngine):
+    """
+    Seed the graph with curated scientific history, idempotently.
+
+    Missing seed nodes and edges are added on every start (existing ones, including any
+    researcher feedback on them, are left untouched), then legacy data is repaired.
+    """
+    nodes, edges = get_full_seed_data()
+    added_nodes = added_edges = 0
+
+    async with graph_engine.batch():
+        for node in nodes:
+            if not await graph_engine.get_node(node.id):
+                await graph_engine.add_node(node)
+                added_nodes += 1
+
+        existing = await graph_engine.list_edges(limit=None)
+        triples = {(e.source, e.relation, e.target) for e in existing}
+        known_ids = {e.id for e in existing}
+        for edge in edges:
+            if edge.id in known_ids or (edge.source, edge.relation, edge.target) in triples:
+                continue
+            await graph_engine.add_edge(edge)
+            added_edges += 1
+
+        repaired = await repair_graph(graph_engine)
 
     await graph_engine.compute_metrics()
-    print(f"[Seed] Successfully seeded {len(nodes)} historical nodes and {len(edges)} verified evidentiary edges.")
+    if added_nodes or added_edges or repaired:
+        print(f"[Seed] Added {added_nodes} seed nodes and {added_edges} seed edges; repaired {repaired} relationships.")
+
+
+async def repair_graph(graph_engine: BaseGraphEngine) -> int:
+    """
+    Fix data written by earlier versions:
+      * the Bahdanau→Vaswani BUILDS_ON edge pointed the wrong way;
+      * edge IDs built from truncated node IDs collided, so most author/concept links of
+        harvested papers overwrote each other. They are rebuilt from paper metadata.
+    """
+    from ..ontology.ids import make_edge_id
+
+    repaired = 0
+    bahdanau = await graph_engine.get_edge("e_bahdanau_vaswani")
+    if bahdanau and bahdanau.source == "paper:bahdanau_2014":
+        bahdanau.source, bahdanau.target = "paper:vaswani_2017", "paper:bahdanau_2014"
+        await graph_engine.add_edge(bahdanau)
+        repaired += 1
+
+    edges = await graph_engine.list_edges(limit=None)
+    triples = {(e.source, e.relation, e.target) for e in edges}
+
+    async def ensure(source: str, relation: EdgeType, target: str, reasoning: str, status: EpistemicStatus, confidence: float):
+        nonlocal repaired
+        if (source, relation, target) in triples or not await graph_engine.get_node(target):
+            return
+        await graph_engine.add_edge(Edge(
+            id=make_edge_id(source, relation.value, target), source=source, target=target,
+            relation=relation, epistemic_status=status, confidence=confidence, reasoning=reasoning,
+        ))
+        triples.add((source, relation, target))
+        repaired += 1
+
+    for paper in await graph_engine.list_nodes(node_type=NodeType.PAPER, limit=100000):
+        for author in (paper.metadata.get("authors") or [])[:3]:
+            if isinstance(author, str) and author:
+                legacy_id = f"author:{author.lower().replace(' ', '_')}"
+                await ensure(paper.id, EdgeType.AUTHORED_BY, legacy_id,
+                             "Authorship recorded in the bibliographic metadata.", EpistemicStatus.VERIFIED, 1.0)
+        concept_names = paper.metadata.get("concepts") or paper.subfields or []
+        for name in concept_names[:3]:
+            if isinstance(name, str) and name:
+                await ensure(paper.id, EdgeType.USES, f"concept:{name.lower().replace(' ', '_')}",
+                             f"Classified under '{name}' by the source catalog.", EpistemicStatus.INFERRED, 0.85)
+    return repaired

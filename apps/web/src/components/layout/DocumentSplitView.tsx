@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { FileText, Sparkles, BookOpen, Download, Compass, ExternalLink, ArrowRight, Bookmark } from 'lucide-react';
-import { GraphNode, GraphEdge } from '../../lib/types';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Sparkles, Feather, Download, Compass, ExternalLink } from 'lucide-react';
+import { GraphNode, GraphEdge, GraphData } from '../../lib/types';
 import { KnowledgeGraphViewer } from '../graph/KnowledgeGraphViewer';
 import { IntelligencePanel } from '../inspector/IntelligencePanel';
+import { EpistemicBadge, GoldDivider, TempleEmpty } from '../brand/primitives';
 import { api } from '../../lib/api';
 
 interface DocumentSplitViewProps {
-  graphData: any;
+  graphData: GraphData;
   selectedNode: GraphNode | null;
   selectedEdge: GraphEdge | null;
   onSelectNode: (node: GraphNode) => void;
@@ -14,7 +15,18 @@ interface DocumentSplitViewProps {
   onCloseInspector: () => void;
   onTriggerAgent: (query: string) => void;
   onCreateNote: (node: GraphNode) => void;
+  onNavigateToNode?: (nodeId: string) => void;
+  onGraphChanged?: () => void;
 }
+
+const pretty = (relation: string) => relation.replace(/_/g, ' ').toLowerCase();
+
+const sourceLink = (meta: Record<string, any>): string | null => {
+  if (meta.url) return meta.url;
+  if (meta.doi) return String(meta.doi).startsWith('http') ? meta.doi : `https://doi.org/${meta.doi}`;
+  if (meta.arxiv_id) return `https://arxiv.org/abs/${meta.arxiv_id}`;
+  return null;
+};
 
 export const DocumentSplitView: React.FC<DocumentSplitViewProps> = ({
   graphData,
@@ -24,275 +36,252 @@ export const DocumentSplitView: React.FC<DocumentSplitViewProps> = ({
   onSelectEdge,
   onCloseInspector,
   onTriggerAgent,
-  onCreateNote
+  onCreateNote,
+  onNavigateToNode,
+  onGraphChanged
 }) => {
   const [selectedText, setSelectedText] = useState<string>('');
-  const [paperDetails, setPaperDetails] = useState<any>(null);
+  const [relations, setRelations] = useState<{ nodes: GraphNode[]; edges: GraphEdge[] } | null>(null);
 
-  // Default seminal paper
-  const defaultPaper = {
-    title: "Attention Is All You Need",
-    authors: ["Ashish Vaswani", "Noam Shazeer", "Niki Parmar", "Jakob Uszkoreit", "Llion Jones", "Aidan N. Gomez", "Lukasz Kaiser", "Illia Polosukhin"],
-    year: 2017,
-    venue: "NeurIPS 2017",
-    arxiv_id: "1706.03762",
-    domain: "Deep Learning",
-    description: "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely. Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train.",
-    sections: {
-      abstract: "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely. Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train.",
-      architecture: "The Transformer follows this overall architecture using stacked self-attention and point-wise, fully connected layers for both the encoder and decoder... An attention function can be described as mapping a query and a set of key-value pairs to an output, where the query, keys, values, and output are all vectors. The output is computed as a weighted sum of the values, where the weight assigned to each value is computed by a compatibility function of the query with the corresponding key.",
-      formulation: "Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V"
-    }
-  };
+  // Without a selection, open the transformer paper if it is in the library, otherwise the most central paper
+  const fallbackNode = useMemo(() => {
+    const papers = graphData.nodes.filter(n => n.type === 'Paper');
+    return papers.find(n => n.name.toLowerCase() === 'attention is all you need')
+      || [...papers].sort((a, b) => (b.pagerank || 0) - (a.pagerank || 0))[0]
+      || null;
+  }, [graphData.nodes]);
 
-  // Sync active paper when selectedNode changes
+  const doc = selectedNode || fallbackNode;
+
   useEffect(() => {
-    if (selectedNode) {
-      const meta = selectedNode.metadata || {};
-      const authors = Array.isArray(meta.authors) 
-        ? meta.authors 
-        : (typeof meta.authors === 'string' ? meta.authors.split(',').map((a: string) => a.trim()) : ["Scholars"]);
-
-      setPaperDetails({
-        title: selectedNode.name,
-        authors: authors,
-        year: selectedNode.temporal_anchor || 2024,
-        venue: meta.venue || `${selectedNode.domain} Treatise`,
-        arxiv_id: meta.arxiv_id || (meta.doi ? meta.doi.replace('https://doi.org/', '') : 'Scholarly Record'),
-        url: meta.url || (meta.doi ? meta.doi : null),
-        domain: selectedNode.domain,
-        description: selectedNode.description,
-        sections: {
-          abstract: selectedNode.description,
-          architecture: `Core thesis in ${selectedNode.domain}: Formulates principles linking ${selectedNode.subfields?.join(', ') || selectedNode.domain}. This milestone directly anchors the conceptual lineage.`,
-          formulation: `Epistemic Status: ${selectedNode.epistemic_status} · Certainty: ${Math.round(selectedNode.confidence * 100)}%`
-        }
-      });
+    setSelectedText('');
+    if (!doc) {
+      setRelations(null);
+      return;
     }
-  }, [selectedNode]);
+    let cancelled = false;
+    setRelations(null);
+    api.getNeighborhood(doc.id, 1)
+      .then(res => { if (!cancelled) setRelations(res); })
+      .catch(console.error);
+    return () => { cancelled = true; };
+  }, [doc?.id]);
 
-  const activePaper = paperDetails || defaultPaper;
+  const meta = doc?.metadata || {};
+  const authors: string[] = Array.isArray(meta.authors)
+    ? meta.authors
+    : typeof meta.authors === 'string' && meta.authors
+      ? meta.authors.split(',').map((a: string) => a.trim())
+      : [];
+  const link = doc ? sourceLink(meta) : null;
+
+  const linked = useMemo(() => {
+    if (!doc || !relations) return [];
+    const byId = new Map(relations.nodes.map(n => [n.id, n]));
+    return relations.edges
+      .filter(e => e.source === doc.id || e.target === doc.id)
+      .map(e => {
+        const outgoing = e.source === doc.id;
+        const other = byId.get(outgoing ? e.target : e.source);
+        return other ? { edge: e, other, outgoing } : null;
+      })
+      .filter((x): x is { edge: GraphEdge; other: GraphNode; outgoing: boolean } => x !== null && x.other.type !== 'Note')
+      .sort((a, b) => b.edge.confidence - a.edge.confidence);
+  }, [doc, relations]);
 
   const handleMouseUp = () => {
     const sel = window.getSelection()?.toString().trim();
-    if (sel && sel.length > 2) {
-      setSelectedText(sel);
-    }
+    if (sel && sel.length > 2) setSelectedText(sel.slice(0, 200));
   };
 
-  // Download Treatise as Markdown / Text file
-  const handleDownloadTreatise = () => {
-    const content = `# ${activePaper.title}\n\n` +
-      `**Authors:** ${activePaper.authors.join(', ')}\n` +
-      `**Year:** ${activePaper.year}\n` +
-      `**Domain:** ${activePaper.domain}\n` +
-      `**Citation / ID:** ${activePaper.arxiv_id}\n\n` +
-      `## Abstract / Inscription\n${activePaper.description}\n\n` +
-      `## Architectural Analysis\n${activePaper.sections?.architecture || ''}\n\n` +
-      `## Formal Formulation\n${activePaper.sections?.formulation || ''}\n\n` +
-      `---\n*Exported from Horus Scientific Intelligence Platform*\n`;
+  const handleExport = () => {
+    if (!doc) return;
+    const lines = [
+      `# ${doc.name}`,
+      '',
+      authors.length ? `**Authors:** ${authors.join(', ')}` : null,
+      doc.temporal_anchor ? `**Year:** ${doc.temporal_anchor}` : null,
+      `**Type:** ${doc.type} · **Domain:** ${doc.domain}`,
+      meta.venue ? `**Venue:** ${meta.venue}` : null,
+      meta.doi ? `**DOI:** ${meta.doi}` : null,
+      meta.arxiv_id ? `**arXiv:** ${meta.arxiv_id}` : null,
+      link ? `**Source:** ${link}` : null,
+      '',
+      '## Abstract / description',
+      doc.description,
+      '',
+      linked.length ? '## Relationships in the Horus graph' : null,
+      ...linked.map(({ edge, other, outgoing }) =>
+        `- ${outgoing ? `${pretty(edge.relation)} → ` : `← ${pretty(edge.relation)} `}[[${other.name}]] (${edge.epistemic_status}, ${Math.round(edge.confidence * 100)}%)`
+      ),
+      '',
+      '---',
+      '*Exported from Horus Library*'
+    ].filter((l): l is string => l !== null);
 
-    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${activePaper.title.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 40)}.md`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${doc.name.replace(/[^a-zA-Z0-9]+/g, '_').slice(0, 60)}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
 
+  const navigate = (nodeId: string) => {
+    if (onNavigateToNode) return onNavigateToNode(nodeId);
+    const target = graphData.nodes.find(n => n.id === nodeId) || relations?.nodes.find(n => n.id === nodeId);
+    if (target) onSelectNode(target);
+  };
+
   return (
-    <div
-      className="w-full h-full flex overflow-hidden select-none"
-      style={{ background: '#0a0806', color: '#E8D5A3' }}
-    >
-      {/* ── Left Pane: Paper Document Reader ── */}
-      <div
-        className="w-1/3 h-full flex flex-col select-text"
-        style={{
-          background: '#0d0a14',
-          borderRight: '1px solid rgba(212,175,55,0.2)',
-        }}
-      >
-        {/* Pane Header */}
-        <div
-          className="p-3 flex items-center justify-between"
-          style={{
-            background: '#100a1c',
-            borderBottom: '1px solid rgba(212,175,55,0.2)',
-          }}
-        >
-          <div className="flex items-center space-x-2">
-            <FileText className="w-4 h-4 text-[#D4AF37]" />
-            <span
-              className="text-xs font-bold uppercase tracking-widest text-[#D4AF37] font-display"
-            >
-              Treatise Codex Reader
-            </span>
-          </div>
-          
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={handleDownloadTreatise}
-              title="Download Paper Treatise as Markdown"
-              className="p-1 px-2 rounded flex items-center space-x-1 text-[10px] font-mono tracking-wider transition-all"
-              style={{
-                background: 'rgba(212,175,55,0.12)',
-                border: '1px solid rgba(212,175,55,0.4)',
-                color: '#F0C040',
-              }}
-            >
-              <Download className="w-3 h-3" />
-              <span>Export</span>
-            </button>
-
-            {activePaper.url && (
-              <a
-                href={activePaper.url}
-                target="_blank"
-                rel="noreferrer"
-                title="Open primary external paper source"
-                className="p-1 rounded text-[#9d8060] hover:text-[#D4AF37]"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-          </div>
-        </div>
-
-        {/* Paper Content */}
-        <div onMouseUp={handleMouseUp} className="flex-1 overflow-y-auto p-4 space-y-4">
-          {/* Title block */}
-          <div>
-            <h2 className="text-base font-bold leading-snug font-display text-[#F5E6C8]">
-              {activePaper.title}
-            </h2>
-            <div className="text-xs mt-1 text-[#9d8060] font-serif">
-              {activePaper.authors.slice(0, 4).join(', ')} et al. ({activePaper.year})
-            </div>
-            <div
-              className="text-[11px] font-mono mt-0.5 uppercase tracking-widest text-[#c084fc]"
-            >
-              {activePaper.venue}
-            </div>
-          </div>
-
-          {/* Quick Actions Bar */}
-          <div className="flex items-center space-x-2 pt-1 border-t border-[rgba(212,175,55,0.15)]">
-            <button
-              onClick={() => onCreateNote(selectedNode || (graphData.nodes[0] as GraphNode))}
-              className="flex-1 py-1.5 px-2 rounded-lg bg-[rgba(212,175,55,0.1)] hover:bg-[rgba(212,175,55,0.2)] border border-[rgba(212,175,55,0.35)] text-[#D4AF37] text-xs font-semibold flex items-center justify-center space-x-1 transition-all"
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>Inscribe in Notes</span>
-            </button>
-            <button
-              onClick={() => onTriggerAgent(`Investigate scholarly origins and critiques of: ${activePaper.title}`)}
-              className="flex-1 py-1.5 px-2 rounded-lg bg-[rgba(124,58,237,0.15)] hover:bg-[rgba(124,58,237,0.25)] border border-[rgba(124,58,237,0.35)] text-[#c084fc] text-xs font-semibold flex items-center justify-center space-x-1 transition-all"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>JARVIS Analysis</span>
-            </button>
-          </div>
-
-          {/* Abstract / Inscription */}
-          <div
-            className="p-3.5 rounded-lg space-y-1.5 bg-[rgba(212,175,55,0.05)] border border-[rgba(212,175,55,0.2)] shadow-sm"
-          >
-            <div
-              className="text-[10px] font-mono uppercase font-bold tracking-widest text-[#D4AF37]"
-            >
-              ⊕ Treatise Inscription / Abstract
-            </div>
-            <p className="text-xs leading-relaxed text-[#DCC580] font-serif">
-              {activePaper.sections?.abstract || activePaper.description}
-            </p>
-          </div>
-
-          {/* Architecture Section */}
-          <div className="space-y-1.5">
-            <div
-              className="text-xs font-bold uppercase tracking-widest text-[#E8D5A3]"
-            >
-              Theoretical Architecture & Mechanics
-            </div>
-            <p className="text-xs leading-relaxed text-[#9d8060] font-serif">
-              {activePaper.sections?.architecture}
-            </p>
-          </div>
-
-          {/* Math Formulation */}
-          <div
-            className="p-3 rounded-lg space-y-2 bg-[#0a0806] border border-[rgba(212,175,55,0.25)] shadow-[0_0_12px_rgba(212,175,55,0.06)]"
-          >
-            <div
-              className="text-[10px] font-mono uppercase font-bold tracking-widest text-[#D4AF37]"
-            >
-              𓇳 Formal Mechanics & Metrics
-            </div>
-            <code
-              className="text-xs font-mono block p-2 rounded bg-[rgba(212,175,55,0.06)] border border-[rgba(212,175,55,0.15)] text-[#F0C040]"
-            >
-              {activePaper.sections?.formulation}
-            </code>
-          </div>
-        </div>
-
-        {/* Context Action Bar — shown when text is selected */}
-        {selectedText && (
-          <div
-            className="p-3 space-y-2 border-t border-[rgba(212,175,55,0.25)] bg-[#100a1c] animate-fade-in"
-          >
-            <div
-              className="text-[11px] font-mono truncate text-[#C9A84C]"
-            >
-              ◈ Selected Inscription: &ldquo;{selectedText}&rdquo;
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                onClick={() => onTriggerAgent(`Investigate concept in literature: ${selectedText}`)}
-                className="py-1 px-2 rounded-lg flex items-center justify-center space-x-1 text-[11px] bg-[rgba(212,175,55,0.1)] hover:bg-[rgba(212,175,55,0.2)] border border-[rgba(212,175,55,0.4)] text-[#D4AF37] font-semibold transition-all"
-              >
-                <Sparkles className="w-3 h-3" />
-                <span>Deep Synthesis</span>
+    <div className="w-full h-full flex overflow-hidden text-ink relative">
+      {/* ── The reading room ── */}
+      <section className="w-full md:w-[42%] xl:w-[36%] max-w-[640px] h-full flex flex-col select-text surface-deep border-r border-temple-line flex-shrink-0" aria-label="Reading room">
+        <header className="px-6 md:px-8 pt-5 pb-3 flex items-center justify-between gap-3">
+          <div className="chamber-eyebrow">Chamber VI · Reader</div>
+          {doc && (
+            <div className="flex items-center gap-2">
+              <button onClick={handleExport} title="Download as Markdown" className="btn-rite btn-rite--quiet btn-rite--sm">
+                <Download className="w-3 h-3" /> Export
               </button>
-              <button
-                onClick={() => onTriggerAgent(`Find mathematical foundations of: ${selectedText}`)}
-                className="py-1 px-2 rounded-lg flex items-center justify-center space-x-1 text-[11px] bg-[#160b2c] hover:bg-[#1e0f3a] border border-[rgba(212,175,55,0.2)] text-[#DCC580] font-semibold transition-all"
-              >
-                <Compass className="w-3 h-3 text-[#D4AF37]" />
-                <span>Math Lineage</span>
+              {link && (
+                <a href={link} target="_blank" rel="noreferrer" title="Open the original source" aria-label="Open the original source" className="btn-seal btn-seal--sm">
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+            </div>
+          )}
+        </header>
+
+        {!doc ? (
+          <TempleEmpty glyph="𓏛" title="The reading desk is empty">
+            Select a paper or concept in the cosmos to read it here.
+          </TempleEmpty>
+        ) : (
+          <div onMouseUp={handleMouseUp} className="flex-1 overflow-y-auto px-6 md:px-8 pb-10">
+            <article className="max-w-[38rem] mx-auto">
+              <div className="flex items-center flex-wrap gap-2 mt-2">
+                <span className="telemetry uppercase tracking-[0.16em] text-gold-ancient">{doc.type}</span>
+                <EpistemicBadge status={doc.epistemic_status} />
+                {!selectedNode && <span className="telemetry text-ink-faint">an example · select a node to change it</span>}
+              </div>
+              <h1 className="editorial text-[2rem] md:text-[2.35rem] leading-[1.12] text-gold-light mt-3">{doc.name}</h1>
+              {(authors.length > 0 || doc.temporal_anchor) && (
+                <p className="editorial italic text-lg text-ink-soft mt-2">
+                  {authors.slice(0, 4).join(', ')}{authors.length > 4 ? ' et al.' : ''}
+                  {doc.temporal_anchor ? <span className="not-italic text-ink-faint">{authors.length ? ' · ' : ''}{doc.temporal_anchor}</span> : null}
+                </p>
+              )}
+              <p className="telemetry uppercase tracking-[0.14em] text-knowledge-lavender mt-1">
+                {[meta.venue, doc.domain].filter(Boolean).join(' · ')}
+              </p>
+
+              <div className="flex flex-wrap gap-2 mt-5">
+                <button onClick={() => onCreateNote(doc)} className="btn-rite btn-rite--sm">
+                  <Feather className="w-3 h-3" /> Write a note
+                </button>
+                <button onClick={() => onTriggerAgent(`Investigate intellectual origins and critiques of ${doc.name}`)} className="btn-rite btn-rite--violet btn-rite--sm">
+                  <Sparkles className="w-3 h-3" /> Ask Thoth about it
+                </button>
+              </div>
+
+              <GoldDivider className="my-7" />
+
+              <h2 className="chamber-eyebrow mb-3">{doc.type === 'Paper' ? 'Abstract' : 'Description'}</h2>
+              <p className="editorial text-[18px] leading-[1.7] text-ink/90 whitespace-pre-wrap first-letter:font-display first-letter:text-[2.6em] first-letter:leading-[0.9] first-letter:float-left first-letter:mr-2 first-letter:mt-1 first-letter:text-gold-divine">
+                {doc.description}
+              </p>
+
+              {doc.subfields?.length > 0 && (
+                <p className="mt-5 text-sm text-ink-faint">
+                  {doc.subfields.map((sf, i) => <span key={sf}>{i > 0 && <span className="mx-2 text-gold-bronze">·</span>}<span className="text-ink-soft">{sf}</span></span>)}
+                </p>
+              )}
+
+              {(meta.doi || meta.arxiv_id || meta.citation_count || meta.equations?.length) && (
+                <dl className="mt-6 telemetry grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+                  {meta.doi && <><dt className="text-ink-faint">DOI</dt><dd className="text-gold-divine break-all">{meta.doi}</dd></>}
+                  {meta.arxiv_id && <><dt className="text-ink-faint">arXiv</dt><dd className="text-gold-divine">{meta.arxiv_id}</dd></>}
+                  {meta.citation_count ? <><dt className="text-ink-faint">Cited by</dt><dd className="text-gold-divine">{meta.citation_count}</dd></> : null}
+                </dl>
+              )}
+              {Array.isArray(meta.equations) && meta.equations.length > 0 && (
+                <div className="mt-5 space-y-2">
+                  <h2 className="chamber-eyebrow">Equations extracted from the PDF</h2>
+                  {meta.equations.slice(0, 5).map((eq: string, i: number) => (
+                    <code key={i} className="block font-mono text-[13px] text-gold-light pl-4 border-l border-gold-bronze/50">{eq}</code>
+                  ))}
+                </div>
+              )}
+
+              <GoldDivider glyph="𓂀" className="my-7 font-glyph" />
+
+              <h2 className="chamber-eyebrow mb-3">In the cosmos</h2>
+              {!relations ? (
+                <p className="telemetry text-ink-faint">Reading its relationships…</p>
+              ) : linked.length === 0 ? (
+                <p className="editorial italic text-ink-faint">No relationships recorded yet.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {linked.slice(0, 30).map(({ edge, other, outgoing }) => (
+                    <li key={edge.id} className="inscription">
+                      <button onClick={() => navigate(other.id)} className="w-full text-left group flex items-baseline justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="telemetry text-knowledge-lavender mr-2">{outgoing ? `${pretty(edge.relation)} →` : `← ${pretty(edge.relation)}`}</span>
+                          <span className="editorial text-[16px] text-ink-soft group-hover:text-gold-divine">{other.name}</span>
+                        </span>
+                        <EpistemicBadge status={edge.epistemic_status} className="flex-shrink-0" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          </div>
+        )}
+
+        {selectedText && (
+          <div className="px-6 py-3 space-y-2 border-t border-temple-lineStrong surface-deep animate-fade-in">
+            <p className="editorial italic text-sm text-ink-soft truncate">&ldquo;{selectedText}&rdquo;</p>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => onTriggerAgent(selectedText)} className="btn-rite btn-rite--violet btn-rite--sm">
+                <Sparkles className="w-3 h-3" /> Ask Thoth
+              </button>
+              <button onClick={() => onTriggerAgent(`Mathematical foundations of ${selectedText}`)} className="btn-rite btn-rite--sm">
+                <Compass className="w-3 h-3" /> Mathematical lineage
               </button>
             </div>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* ── Center Pane: Interactive Knowledge Graph ── */}
-      <div
-        className="flex-1 h-full relative border-r border-[rgba(212,175,55,0.2)]"
-      >
+      {/* ── The cosmos beside it ── */}
+      <div className="hidden md:block flex-1 h-full relative min-w-0">
         <KnowledgeGraphViewer
           graphData={graphData}
           selectedNodeId={selectedNode?.id || null}
           onSelectNode={onSelectNode}
           onSelectEdge={onSelectEdge}
+          onRefresh={onGraphChanged}
         />
       </div>
 
-      {/* ── Right Pane: Intelligence Panel ── */}
-      <IntelligencePanel
-        node={selectedNode}
-        selectedEdge={selectedEdge}
-        onClose={onCloseInspector}
-        onNavigateToNode={(nodeId) => {
-          const target = graphData.nodes.find((n: GraphNode) => n.id === nodeId);
-          if (target) onSelectNode(target);
-        }}
-        onCreateNoteForNode={onCreateNote}
-      />
+      {/* ── Inspector ── */}
+      <div className={`inspector-dock ${!selectedNode && !selectedEdge ? 'inspector-dock--empty' : ''}`}>
+        <IntelligencePanel
+          node={selectedNode}
+          selectedEdge={selectedEdge}
+          graphNodes={graphData.nodes}
+          onClose={onCloseInspector}
+          onNavigateToNode={navigate}
+          onCreateNoteForNode={onCreateNote}
+          onInvestigate={onTriggerAgent}
+          onGraphChanged={onGraphChanged}
+        />
+      </div>
     </div>
   );
 };

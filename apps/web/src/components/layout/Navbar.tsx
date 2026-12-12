@@ -1,17 +1,7 @@
 import React from 'react';
-import {
-  Network,
-  Clock,
-  Compass,
-  GitMerge,
-  BookOpen,
-  SplitSquareVertical,
-  Bot,
-  Search,
-  Activity,
-  Layers,
-  Globe
-} from 'lucide-react';
+import { Orbit, ScrollText, Compass, Landmark, Feather, BookOpenText, Wheat, Search, LucideIcon } from 'lucide-react';
+import { EyeOfHorus } from '../brand/EyeOfHorus';
+import { ThothSeal } from '../brand/primitives';
 
 export type AppMode = 'graph' | 'timeline' | 'pathfinder' | 'bridges' | 'notes' | 'split' | 'harvester';
 
@@ -22,92 +12,20 @@ interface NavbarProps {
   onOpenAgent: () => void;
   totalNodes: number;
   totalEdges: number;
+  thothWorking?: boolean;
 }
 
-/* ─── Shared style tokens ────────────────────────────────────────────── */
-const GOLD           = '#D4AF37';
-const GOLD_DIM       = '#9d8060';
-const PARCHMENT      = '#E8D5A3';
-const ACTIVE_BG      = 'rgba(212,175,55,0.12)';
-const ACTIVE_BORDER  = 'rgba(212,175,55,0.35)';
-const ACTIVE_SHADOW  = '0 0 12px rgba(212,175,55,0.2)';
-const INACTIVE_COLOR = '#7a6040';
+/** The seven chambers of the temple. */
+const CHAMBERS: Array<{ mode: AppMode; label: string; chamber: string; key?: string; Icon: LucideIcon }> = [
+  { mode: 'graph', label: 'Graph', chamber: 'The Living Cosmos', key: 'G', Icon: Orbit },
+  { mode: 'timeline', label: 'Timeline', chamber: 'The Chronicle', key: 'T', Icon: ScrollText },
+  { mode: 'pathfinder', label: 'Pathfinder', chamber: 'The Hidden Route', key: 'P', Icon: Compass },
+  { mode: 'bridges', label: 'Bridges', chamber: 'The Bridge Observatory', key: 'B', Icon: Landmark },
+  { mode: 'notes', label: 'Notes', chamber: 'The Scriptorium of Thoth', key: 'N', Icon: Feather },
+  { mode: 'split', label: 'Reader', chamber: 'The Reading Room', Icon: BookOpenText },
+  { mode: 'harvester', label: 'Harvester', chamber: 'The Harvesting Observatory', Icon: Wheat },
+];
 
-const modeButtonBase: React.CSSProperties = {
-  display        : 'flex',
-  alignItems     : 'center',
-  gap            : '6px',
-  padding        : '5px 11px',
-  borderRadius   : '9999px',
-  fontSize       : '11px',
-  fontWeight     : 500,
-  letterSpacing  : '0.04em',
-  cursor         : 'pointer',
-  transition     : 'all 300ms ease',
-  border         : '1px solid transparent',
-  background     : 'transparent',
-  whiteSpace     : 'nowrap',
-};
-
-const activeStyle: React.CSSProperties = {
-  background : ACTIVE_BG,
-  border     : `1px solid ${ACTIVE_BORDER}`,
-  color      : GOLD,
-  boxShadow  : ACTIVE_SHADOW,
-};
-
-const inactiveStyle: React.CSSProperties = {
-  color : INACTIVE_COLOR,
-};
-
-/* ─── Mode button ────────────────────────────────────────────────────── */
-interface ModeBtnProps {
-  mode       : AppMode;
-  current    : AppMode;
-  onClick    : () => void;
-  icon       : React.ReactNode;
-  label      : string;
-  harvester? : boolean;
-}
-
-const ModeBtn: React.FC<ModeBtnProps> = ({ mode, current, onClick, icon, label, harvester }) => {
-  const isActive = mode === current;
-
-  const harvestActive: React.CSSProperties = {
-    background : 'rgba(16,185,129,0.15)',
-    border     : '1px solid rgba(16,185,129,0.35)',
-    color      : '#6ee7b7',
-    boxShadow  : '0 0 12px rgba(16,185,129,0.18)',
-  };
-
-  const computed: React.CSSProperties = isActive
-    ? harvester ? harvestActive : activeStyle
-    : inactiveStyle;
-
-  return (
-    <button
-      onClick={onClick}
-      style={{ ...modeButtonBase, ...computed }}
-      onMouseEnter={e => {
-        if (!isActive) {
-          (e.currentTarget as HTMLButtonElement).style.color = PARCHMENT;
-          (e.currentTarget as HTMLButtonElement).style.background = 'rgba(212,175,55,0.05)';
-        }
-      }}
-      onMouseLeave={e => {
-        if (!isActive) {
-          (e.currentTarget as HTMLButtonElement).style.color = INACTIVE_COLOR;
-          (e.currentTarget as HTMLButtonElement).style.background = 'transparent';
-        }
-      }}
-    >
-      {icon}
-      <span>{label}</span>
-    </button>
-  );
-};
-
-/* ─── Navbar ─────────────────────────────────────────────────────────── */
 export const Navbar: React.FC<NavbarProps> = ({
   currentMode,
   onSelectMode,
@@ -115,297 +33,95 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAgent,
   totalNodes,
   totalEdges,
-}) => {
-  return (
-    <header
-      style={{
-        height          : '56px',
-        background      : '#0d0a14',
-        borderBottom    : '1px solid rgba(212,175,55,0.2)',
-        display         : 'flex',
-        alignItems      : 'center',
-        justifyContent  : 'space-between',
-        padding         : '0 16px',
-        position        : 'relative',
-        zIndex          : 30,
-        userSelect      : 'none',
-        /* Subtle inner glow along the bottom border */
-        boxShadow       : '0 1px 0 0 rgba(212,175,55,0.05), 0 4px 24px rgba(0,0,0,0.6)',
-      }}
-    >
-      {/* ── Brand & Stats ─────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        {/* Eye-of-Horus mark */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div
-            style={{
-              width          : '34px',
-              height         : '34px',
-              borderRadius   : '50%',
-              border         : `1px solid rgba(212,175,55,0.45)`,
-              background     : 'rgba(212,175,55,0.08)',
-              boxShadow      : '0 0 14px rgba(212,175,55,0.22), inset 0 0 8px rgba(212,175,55,0.06)',
-              display        : 'flex',
-              alignItems     : 'center',
-              justifyContent : 'center',
-              fontSize       : '18px',
-              lineHeight     : 1,
-              flexShrink     : 0,
-            }}
-          >
-            𓂀
-          </div>
+  thothWorking = false,
+}) => (
+  <header className="relative z-30 h-16 flex items-center justify-between gap-4 px-5 select-none surface-deep border-b border-temple-line">
+    {/* a hairline of light along the lintel */}
+    <span className="absolute left-0 right-0 bottom-[-1px] h-px pointer-events-none" style={{ background: 'linear-gradient(90deg, transparent, rgba(230,201,121,0.45), transparent)' }} />
 
-          <div>
-            <h1
-              style={{
-                margin        : 0,
-                fontSize      : '13px',
-                fontWeight    : 700,
-                letterSpacing : '0.22em',
-                textTransform : 'uppercase',
-                color         : GOLD,
-                lineHeight    : 1.1,
-                textShadow    : '0 0 18px rgba(212,175,55,0.35)',
-              }}
-            >
-              HORUS
-            </h1>
+    {/* ── Brand mark ─────────────────────────────────────────────── */}
+    <div className="flex items-center gap-3 min-w-0" title="Horus Library: the Eye That Remembers">
+      <EyeOfHorus size={46} />
+      <div className="leading-none min-w-0 hidden sm:block">
+        <div className="gold-shimmer whitespace-nowrap" style={{ fontFamily: "'Cinzel Decorative', 'Cinzel', serif", fontSize: 15, fontWeight: 700, letterSpacing: '0.2em' }}>
+          HORUS LIBRARY
+        </div>
+        <div className="mt-1.5 flex items-center gap-2 text-[9px] tracking-[0.28em] uppercase text-ink-faint whitespace-nowrap">
+          <span className="hidden md:inline">The Eye That Remembers</span>
+          <span className="telemetry normal-case tracking-normal text-ink-faint hidden lg:inline">
+            <span className="text-gold-ancient">{totalNodes}</span> entities · <span className="text-gold-ancient">{totalEdges}</span> links
+          </span>
+        </div>
+      </div>
+    </div>
+
+    {/* ── Chambers ───────────────────────────────────────────────── */}
+    <nav className="flex items-center gap-0.5 xl:gap-1" aria-label="Chambers">
+      {CHAMBERS.map(({ mode, label, chamber, key, Icon }) => {
+        const active = currentMode === mode;
+        return (
+          <button
+            key={mode}
+            onClick={() => onSelectMode(mode)}
+            aria-current={active ? 'page' : undefined}
+            title={`${chamber}${key ? ` (${key})` : ''}`}
+            className={`group relative flex flex-col items-center justify-center px-2.5 xl:px-3.5 h-12 rounded-full transition-colors duration-500 ${active ? 'text-gold-light' : 'text-ink-faint hover:text-ink'}`}
+          >
+            {/* light pooling behind the active door */}
             <span
-              style={{
-                display       : 'inline-block',
-                marginTop     : '2px',
-                fontSize      : '9px',
-                fontFamily    : 'monospace',
-                letterSpacing : '0.12em',
-                textTransform : 'uppercase',
-                color         : '#C9A84C',
-                background    : 'rgba(212,175,55,0.08)',
-                border        : '1px solid rgba(212,175,55,0.2)',
-                padding       : '1px 6px',
-                borderRadius  : '3px',
-              }}
-            >
-              Scientific Intelligence
+              className="absolute inset-x-1 inset-y-1 rounded-full transition-opacity duration-700 pointer-events-none"
+              style={{ opacity: active ? 1 : 0, background: 'radial-gradient(ellipse at 50% 100%, rgba(230,201,121,0.2), transparent 70%)' }}
+            />
+            <span className="relative flex items-center gap-1.5">
+              <Icon className="w-[15px] h-[15px]" strokeWidth={1.5} />
+              <span className="hidden lg:inline text-[12px] tracking-[0.06em]">{label}</span>
             </span>
-          </div>
-        </div>
-
-        {/* Node / Edge stat badges */}
-        <div
-          style={{
-            display     : 'flex',
-            alignItems  : 'center',
-            gap         : '6px',
-            paddingLeft : '14px',
-            borderLeft  : '1px solid rgba(212,175,55,0.15)',
-          }}
-          className="hidden lg:flex"
-        >
-          <span
-            style={{
-              display      : 'flex',
-              alignItems   : 'center',
-              gap          : '5px',
-              fontSize     : '11px',
-              fontFamily   : 'monospace',
-              color        : GOLD_DIM,
-              background   : 'rgba(212,175,55,0.06)',
-              border       : '1px solid rgba(212,175,55,0.15)',
-              padding      : '2px 8px',
-              borderRadius : '4px',
-            }}
-          >
+            {/* the sun above the threshold */}
             <span
+              className="absolute bottom-1.5 rounded-full transition-all duration-700"
               style={{
-                width        : '6px',
-                height       : '6px',
-                borderRadius : '50%',
-                background   : '#6ee7b7',
-                boxShadow    : '0 0 6px rgba(110,231,183,0.6)',
-                flexShrink   : 0,
+                width: active ? 5 : 0,
+                height: active ? 5 : 0,
+                background: '#F4DFA4',
+                boxShadow: active ? '0 0 10px 2px rgba(244,223,164,0.8)' : 'none',
               }}
             />
-            {totalNodes} nodes
-          </span>
+          </button>
+        );
+      })}
+    </nav>
 
-          <span
-            style={{
-              display      : 'flex',
-              alignItems   : 'center',
-              gap          : '5px',
-              fontSize     : '11px',
-              fontFamily   : 'monospace',
-              color        : GOLD_DIM,
-              background   : 'rgba(212,175,55,0.06)',
-              border       : '1px solid rgba(212,175,55,0.15)',
-              padding      : '2px 8px',
-              borderRadius : '4px',
-            }}
-          >
-            <span
-              style={{
-                width        : '6px',
-                height       : '6px',
-                borderRadius : '50%',
-                background   : GOLD,
-                boxShadow    : '0 0 6px rgba(212,175,55,0.5)',
-                flexShrink   : 0,
-              }}
-            />
-            {totalEdges} edges
-          </span>
-        </div>
-      </div>
-
-      {/* ── Mode Switches ─────────────────────────────────────────────── */}
-      <nav
-        style={{
-          display      : 'flex',
-          alignItems   : 'center',
-          gap          : '2px',
-          background   : 'rgba(10,8,6,0.7)',
-          padding      : '4px 6px',
-          borderRadius : '9999px',
-          border       : '1px solid rgba(212,175,55,0.15)',
-          boxShadow    : 'inset 0 1px 0 rgba(212,175,55,0.05)',
-        }}
+    {/* ── Search & Thoth ─────────────────────────────────────────── */}
+    <div className="flex items-center gap-3">
+      <button
+        onClick={onOpenCommand}
+        className="group hidden md:flex items-center gap-2.5 h-9 px-1 min-w-[200px] flex-shrink-0 border-b border-temple-lineStrong hover:border-gold-divine transition-colors duration-500 text-ink-faint hover:text-ink"
+        title="Consult the archive (Ctrl+K)"
       >
-        <ModeBtn
-          mode="graph" current={currentMode}
-          onClick={() => onSelectMode('graph')}
-          icon={<Network style={{ width: 13, height: 13 }} />}
-          label="Knowledge Graph"
-        />
-        <ModeBtn
-          mode="timeline" current={currentMode}
-          onClick={() => onSelectMode('timeline')}
-          icon={<Clock style={{ width: 13, height: 13 }} />}
-          label="Timeline"
-        />
-        <ModeBtn
-          mode="pathfinder" current={currentMode}
-          onClick={() => onSelectMode('pathfinder')}
-          icon={<Compass style={{ width: 13, height: 13 }} />}
-          label="Pathfinder"
-        />
-        <ModeBtn
-          mode="bridges" current={currentMode}
-          onClick={() => onSelectMode('bridges')}
-          icon={<GitMerge style={{ width: 13, height: 13 }} />}
-          label="Cross-Domain Bridges"
-        />
-        <ModeBtn
-          mode="notes" current={currentMode}
-          onClick={() => onSelectMode('notes')}
-          icon={<BookOpen style={{ width: 13, height: 13 }} />}
-          label="Research Notes"
-        />
-        <ModeBtn
-          mode="split" current={currentMode}
-          onClick={() => onSelectMode('split')}
-          icon={<SplitSquareVertical style={{ width: 13, height: 13 }} />}
-          label="3-Pane IDE"
-        />
-        <ModeBtn
-          mode="harvester" current={currentMode}
-          onClick={() => onSelectMode('harvester')}
-          icon={<Globe style={{ width: 13, height: 13 }} />}
-          label="Harvester"
-          harvester
-        />
-      </nav>
+        <Search className="w-3.5 h-3.5 text-gold-ancient" strokeWidth={1.6} />
+        <span className="editorial italic text-[14px] flex-1 text-left whitespace-nowrap">Consult the archive…</span>
+        <kbd className="telemetry text-[10px] text-ink-faint border border-temple-line rounded-full px-1.5 whitespace-nowrap">Ctrl K</kbd>
+      </button>
+      <button onClick={onOpenCommand} className="btn-seal md:hidden" aria-label="Search the archive">
+        <Search className="w-4 h-4" />
+      </button>
 
-      {/* ── Command & Agent Trigger ───────────────────────────────────── */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        {/* Command Bar button */}
-        <button
-          onClick={onOpenCommand}
-          style={{
-            display      : 'flex',
-            alignItems   : 'center',
-            gap          : '7px',
-            padding      : '5px 12px',
-            borderRadius : '6px',
-            background   : 'rgba(212,175,55,0.05)',
-            border       : '1px solid rgba(212,175,55,0.18)',
-            fontSize     : '12px',
-            color        : '#9d8060',
-            cursor       : 'pointer',
-            transition   : 'all 300ms ease',
-          }}
-          onMouseEnter={e => {
-            (e.currentTarget as HTMLButtonElement).style.background = 'rgba(212,175,55,0.1)';
-            (e.currentTarget as HTMLButtonElement).style.color = PARCHMENT;
-            (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(212,175,55,0.3)';
-          }}
-          onMouseLeave={e => {
-            (e.currentTarget as HTMLButtonElement).style.background = 'rgba(212,175,55,0.05)';
-            (e.currentTarget as HTMLButtonElement).style.color = '#9d8060';
-            (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(212,175,55,0.18)';
-          }}
-        >
-          <Search style={{ width: 13, height: 13, color: GOLD }} />
-          <span>Command Bar</span>
-          <kbd
-            style={{
-              fontSize     : '10px',
-              fontFamily   : 'monospace',
-              background   : 'rgba(10,8,6,0.8)',
-              border       : '1px solid rgba(212,175,55,0.2)',
-              padding      : '1px 5px',
-              borderRadius : '3px',
-              color        : GOLD_DIM,
-              letterSpacing: '0.02em',
-            }}
-          >
-            Ctrl+K
-          </kbd>
-        </button>
-
-        {/* JARVIS Agent button */}
-        <button
-          onClick={onOpenAgent}
-          style={{
-            display      : 'flex',
-            alignItems   : 'center',
-            gap          : '6px',
-            padding      : '5px 14px',
-            borderRadius : '6px',
-            background   : 'linear-gradient(135deg, rgba(212,175,55,0.18) 0%, rgba(124,58,237,0.18) 100%)',
-            border       : `1px solid rgba(212,175,55,0.38)`,
-            fontSize     : '12px',
-            fontWeight   : 600,
-            color        : '#F0C040',
-            cursor       : 'pointer',
-            boxShadow    : '0 0 14px rgba(212,175,55,0.14), 0 0 6px rgba(124,58,237,0.1)',
-            transition   : 'all 300ms ease',
-            letterSpacing: '0.04em',
-          }}
-          onMouseEnter={e => {
-            (e.currentTarget as HTMLButtonElement).style.background =
-              'linear-gradient(135deg, rgba(212,175,55,0.28) 0%, rgba(124,58,237,0.28) 100%)';
-            (e.currentTarget as HTMLButtonElement).style.boxShadow =
-              '0 0 22px rgba(212,175,55,0.28), 0 0 10px rgba(124,58,237,0.2)';
-          }}
-          onMouseLeave={e => {
-            (e.currentTarget as HTMLButtonElement).style.background =
-              'linear-gradient(135deg, rgba(212,175,55,0.18) 0%, rgba(124,58,237,0.18) 100%)';
-            (e.currentTarget as HTMLButtonElement).style.boxShadow =
-              '0 0 14px rgba(212,175,55,0.14), 0 0 6px rgba(124,58,237,0.1)';
-          }}
-        >
-          <Bot
-            style={{
-              width     : 15,
-              height    : 15,
-              color     : GOLD,
-              animation : 'pulse 2s cubic-bezier(0.4,0,0.6,1) infinite',
-            }}
-          />
-          <span>JARVIS Agent</span>
-        </button>
-      </div>
-    </header>
-  );
-};
+      <button
+        onClick={onOpenAgent}
+        title="Thoth investigates a question: searches, traces lineage, proposes links for your review and writes a note"
+        className="group flex items-center gap-2.5 h-10 pl-1 pr-4 rounded-full border flex-shrink-0 whitespace-nowrap transition-all duration-500 hover:shadow-[0_0_24px_rgba(152,116,209,0.25)]"
+        style={{ borderColor: 'rgba(185,154,232,0.38)', background: 'rgba(19,11,32,0.7)' }}
+      >
+        <ThothSeal size={32} working={thothWorking} />
+        <span className="flex flex-col items-start leading-none">
+          <span className="text-[12px] tracking-[0.12em] uppercase text-knowledge-lavender group-hover:text-[#E6D9FA] transition-colors" style={{ fontFamily: "'Cinzel', serif", fontWeight: 600 }}>
+            Ask Thoth
+          </span>
+          <span className="hidden 2xl:block text-[9px] tracking-[0.18em] uppercase text-ink-faint mt-1 whitespace-nowrap">
+            {thothWorking ? 'investigating…' : 'research intelligence'}
+          </span>
+        </span>
+      </button>
+    </div>
+  </header>
+);

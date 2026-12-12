@@ -1,11 +1,13 @@
-from typing import List, Dict, Any
+from typing import Dict, Any
 from ..graph.base import BaseGraphEngine
 from ..ontology.edges import EdgeType
 
+
 class ContradictionEngine:
     """
-    Identifies scientific disputes, competing hypotheses, critiques, and theoretical counter-claims.
-    Ensures scientific consensus is not falsely synthesized where healthy debate exists.
+    Identifies scientific disputes, competing hypotheses, critiques, and counter-claims.
+    Ensures consensus is not falsely synthesized where healthy debate exists, and never
+    fabricates limitations: only curated ones (node metadata) are reported as such.
     """
     def __init__(self, graph_engine: BaseGraphEngine):
         self.graph_engine = graph_engine
@@ -15,53 +17,51 @@ class ContradictionEngine:
         if not node:
             return {"error": "Node not found"}
 
-        # Find incoming and outgoing critiques, contradictions, and supports
-        outgoing_edges = await self.graph_engine.list_edges(source_id=node_id, limit=100)
-        incoming_edges = await self.graph_engine.list_edges(target_id=node_id, limit=100)
+        outgoing_edges = await self.graph_engine.list_edges(source_id=node_id, limit=None)
+        incoming_edges = await self.graph_engine.list_edges(target_id=node_id, limit=None)
 
-        supporting_items = []
-        contradicting_items = []
-        critique_items = []
+        supporting_items, contradicting_items, critique_items = [], [], []
 
-        all_edges = outgoing_edges + incoming_edges
-        for edge in all_edges:
-            other_id = edge.target if edge.source == node_id else edge.source
-            other_node = await self.graph_engine.get_node(other_id)
+        for edge in outgoing_edges + incoming_edges:
+            if edge.metadata.get("rejected"):
+                continue
+            outgoing = edge.source == node_id
+            other_node = await self.graph_engine.get_node(edge.target if outgoing else edge.source)
             if not other_node:
                 continue
 
             item_data = {
                 "entity": other_node.model_dump(mode="json"),
+                "edge_id": edge.id,
                 "relation": edge.relation.value,
+                # 'outgoing': this node critiques/supports the other; 'incoming': the reverse
+                "direction": "outgoing" if outgoing else "incoming",
                 "confidence": edge.confidence,
-                "reasoning": edge.reasoning or "Identified via relationship graph",
+                "reasoning": edge.reasoning or "Recorded in the relationship graph without a written rationale.",
                 "epistemic_status": edge.epistemic_status.value
             }
 
-            if edge.relation in {EdgeType.SUPPORTS}:
+            if edge.relation == EdgeType.SUPPORTS:
                 supporting_items.append(item_data)
-            elif edge.relation in {EdgeType.CONTRADICTS}:
+            elif edge.relation == EdgeType.CONTRADICTS:
                 contradicting_items.append(item_data)
-            elif edge.relation in {EdgeType.CRITIQUES}:
+            elif edge.relation == EdgeType.CRITIQUES:
                 critique_items.append(item_data)
 
-        # Extract known limitations from node metadata
-        limitations = node.metadata.get("limitations", [
-            f"Computational scalability bounds noted in primary benchmarks.",
-            f"Assumptions regarding stationary environment or i.i.d. distributions."
-        ])
-
-        open_questions = node.metadata.get("open_questions", [
-            f"How does {node.name} generalize under out-of-distribution shifts?",
-            f"What is the theoretical sample complexity lower bound?"
-        ])
+        disputes = len(contradicting_items) + len(critique_items)
+        open_questions = node.metadata.get("open_questions") or []
 
         return {
             "node": node.model_dump(mode="json"),
             "supporting_evidence": supporting_items,
             "contradictions": contradicting_items,
             "critiques": critique_items,
-            "known_limitations": limitations,
+            "known_limitations": node.metadata.get("limitations") or [],
             "open_questions": open_questions,
-            "debate_intensity": "HIGH" if (contradicting_items or critique_items) else "MODERATE"
+            # Generic research prompts, clearly separated from curated knowledge
+            "suggested_inquiries": [] if open_questions else [
+                f"What empirical results challenge {node.name}?",
+                f"Which later work revised or superseded {node.name}?",
+            ],
+            "debate_intensity": "HIGH" if disputes >= 2 else ("MODERATE" if disputes == 1 else "NONE_RECORDED")
         }

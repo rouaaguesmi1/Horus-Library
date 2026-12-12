@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Query
 from typing import Optional, Dict, Any, List
+from datetime import datetime
 from ..graph import get_graph_engine
+from ..ontology.nodes import NodeType
 
 router = APIRouter(prefix="/api/timeline", tags=["Timeline"])
 
@@ -8,15 +10,16 @@ router = APIRouter(prefix="/api/timeline", tags=["Timeline"])
 async def get_timeline(
     domain: Optional[str] = None,
     start_year: int = Query(default=1940),
-    end_year: int = Query(default=2026)
+    end_year: Optional[int] = Query(default=None)
 ):
+    end_year = end_year or datetime.utcnow().year
     engine = get_graph_engine()
-    all_nodes = await engine.list_nodes(domain=domain, limit=1000)
+    all_nodes = await engine.list_nodes(domain=domain, year_min=start_year, year_max=end_year, limit=100000)
 
-    # Filter by temporal anchor
+    # Personal notes and people are not historical milestones
     timeline_nodes = [
         n for n in all_nodes
-        if n.temporal_anchor and start_year <= n.temporal_anchor <= end_year
+        if n.temporal_anchor is not None and n.type not in (NodeType.NOTE, NodeType.AUTHOR)
     ]
     timeline_nodes.sort(key=lambda x: x.temporal_anchor)
 
@@ -36,7 +39,7 @@ async def get_timeline(
         {"name": "Connectionist Renaissance", "start": 1980, "end": 1995, "description": "Hopfield networks, Rumelhart-Hinton-Williams backprop in Nature, Q-learning, early CNNs."},
         {"name": "Statistical Machine Learning & Kernel Era", "start": 1995, "end": 2006, "description": "SVMs, Random Forests, Bayesian graphical models, LSTM invention."},
         {"name": "Deep Learning Explosion", "start": 2006, "end": 2017, "description": "Deep Belief Nets, AlexNet ImageNet victory, GANs, VAEs, Soft Attention."},
-        {"name": "Transformer & Foundation Model Era", "start": 2017, "end": 2026, "description": "Transformers, Self-Attention, Large Language Models, Diffusion Models, Autonomous AI Agents."}
+        {"name": "Transformer & Foundation Model Era", "start": 2017, "end": end_year, "description": "Transformers, Self-Attention, Large Language Models, Diffusion Models, Autonomous AI Agents."}
     ]
 
     return {

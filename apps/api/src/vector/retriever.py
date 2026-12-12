@@ -1,7 +1,19 @@
-from typing import List, Dict, Any, Optional
+import re
+from typing import List, Dict, Any, Optional, Set
 from ..ontology.nodes import Node, NodeType
 from ..graph.base import BaseGraphEngine
 from .embeddings import LocalEmbeddingService
+
+_STOPWORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "did", "do", "does", "for", "from", "how",
+    "in", "into", "is", "it", "of", "on", "or", "the", "to", "was", "what", "when", "which",
+    "who", "why", "with", "between", "about",
+}
+
+
+def _content_words(text: str) -> Set[str]:
+    return {w for w in re.findall(r"\w+", text) if w not in _STOPWORDS and len(w) > 1}
+
 
 class HybridRetriever:
     def __init__(self, graph_engine: BaseGraphEngine):
@@ -16,10 +28,12 @@ class HybridRetriever:
         limit: int = 15
     ) -> List[Dict[str, Any]]:
         query_lower = query.lower().strip()
-        query_words = set(query_lower.split())
+        if not query_lower:
+            return []
+        query_words = _content_words(query_lower) or set(re.findall(r"\w+", query_lower))
         query_vec = self.embedding_service.get_embedding(query)
 
-        all_nodes = await self.graph_engine.list_nodes(limit=1000)
+        all_nodes = await self.graph_engine.list_nodes(limit=100000)
         scored_nodes = []
 
         for node in all_nodes:
@@ -35,7 +49,7 @@ class HybridRetriever:
             semantic_score = self.embedding_service.cosine_similarity(query_vec, node_vec)
 
             # 2. Lexical Score
-            node_words = set(node_text.lower().split())
+            node_words = set(re.findall(r"\w+", node_text.lower()))
             overlap = query_words.intersection(node_words)
             lexical_score = len(overlap) / max(len(query_words), 1)
 

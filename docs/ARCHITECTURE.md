@@ -12,7 +12,7 @@ Rather than acting as a static paper repository, Horus models scientific discove
 ```
  ┌─────────────────────────────────────────────────────────────────────────────┐
  │                         HORUS RESEARCH WORKSTATION                          │
- │      (React + Vite + TypeScript + TailwindCSS + Cytoscape.js + Lucide)      │
+ │      (React + Vite + TypeScript + Tailwind + react-force-graph + Lucide)    │
  ├─────────────────────────────────────────────────────────────────────────────┤
  │ • 3-Pane Research IDE (Document / Graph / Intelligence Inspector)          │
  │ • JARVIS Natural Language Command Bar (Ctrl+K Intent Dispatcher)            │
@@ -45,7 +45,7 @@ Rather than acting as a static paper repository, Horus models scientific discove
  │ │ GRAPH ENGINE      │ │ MCP SERVER        │ │ HYBRID RETRIEVER            │ │
  │ │ • Dual Provider:  │ │ • Standard MCP    │ │ • Dense Vector Similarity   │ │
  │ │   Neo4j (Bolt) or │ │   JSON-RPC & SSE  │ │ • Lexical BM25 Search       │ │
- │ │   Embedded Engine │ │ • 18 Tool Specs   │ │ • Graph Neighborhood Exp.   │ │
+ │ │   Embedded Engine │ │ • 13 Tool Specs   │ │ • Graph Neighborhood Exp.   │ │
  │ └───────────────────┘ └───────────────────┘ └─────────────────────────────┘ │
  └──────────────────────┬───────────────────────────────▲──────────────────────┘
                         │                               │
@@ -70,7 +70,7 @@ Rather than acting as a static paper repository, Horus models scientific discove
 | **Graph Database Layer** | **Dual Engine: Neo4j (Bolt) + Embedded Graph Engine** | Production-ready with Neo4j; out-of-the-box local developer ergonomics without requiring Docker or external services via our embedded graph engine using NetworkX graph analytics and SQLite node/edge persistence. |
 | **Vector & Retrieval** | **Hybrid Vector + Lexical + Graph Expansion** | Keyword search misses conceptual synonyms; pure vector search hallucinates weak semantic links. Hybrid retrieval grounds results in direct citation and conceptual lineage. |
 | **Frontend Framework** | **React 18 + Vite + TypeScript + Tailwind CSS** | Ultra-responsive, deterministic compilation on Windows, sub-second HMR, modular component architecture. |
-| **Graph Visualization** | **Cytoscape.js + Canvas / WebGL Force Layout** | Capable of handling thousands of interactive nodes with customized shapes, color schemes, node clustering, and dynamic edge weights. |
+| **Graph Visualization** | **react-force-graph-2d (canvas force layout)** | Handles thousands of interactive nodes with custom node painting, per-status edge colours and dashes, and neighbourhood highlighting. |
 | **Markdown & Notes** | **Custom Obsidian-compatible Markdown Engine** | Supports bidirectional `[[wikilinks]]`, mathematical LaTeX expressions, and distinct epistemic badges. |
 | **Agent Protocol** | **Model Context Protocol (MCP)** | Open-standard JSON-RPC protocol allowing external LLMs and IDEs (Cursor, Claude, Antigravity) to query Horus tools. |
 
@@ -153,7 +153,7 @@ horus-library/
 │       ├── src/
 │       │   ├── components/
 │       │   │   ├── command/     # Command Palette (Ctrl+K)
-│       │   │   ├── graph/       # Cytoscape Knowledge Graph Viewer
+│       │   │   ├── graph/       # Force-graph Knowledge Graph Viewer
 │       │   │   ├── inspector/   # Node / Edge Intelligence Panel
 │       │   │   ├── layout/      # 3-Pane Research Workstation Shell
 │       │   │   ├── notes/       # Obsidian-style Note Editor & Backlinks

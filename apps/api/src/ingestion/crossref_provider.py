@@ -1,6 +1,8 @@
+import re
 import httpx
 from typing import List, Optional
 from .base import BasePaperProvider, RawPaper
+from .openalex_provider import _headers
 
 class CrossrefProvider(BasePaperProvider):
     """Crossref API Provider for scholarly metadata and DOI resolution."""
@@ -12,7 +14,7 @@ class CrossrefProvider(BasePaperProvider):
             "rows": limit,
             "sort": "relevance"
         }
-        headers = {"User-Agent": "HorusLibrary/1.0 (mailto:researcher@horus-knowledge.org)"}
+        headers = _headers()
         async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
             try:
                 response = await client.get(self.BASE_URL, params=params, headers=headers)
@@ -31,7 +33,7 @@ class CrossrefProvider(BasePaperProvider):
     async def fetch_by_id(self, doi: str) -> Optional[RawPaper]:
         clean_doi = doi.replace("doi:", "").replace("https://doi.org/", "").strip()
         url = f"{self.BASE_URL}/{clean_doi}"
-        headers = {"User-Agent": "HorusLibrary/1.0 (mailto:researcher@horus-knowledge.org)"}
+        headers = _headers()
         async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
             try:
                 response = await client.get(url, headers=headers)
@@ -60,10 +62,10 @@ class CrossrefProvider(BasePaperProvider):
 
             doi = item.get("DOI")
             url = item.get("URL")
-            venue = item.get("container-title", [None])[0]
-            citation_count = item.get("is-referenced-by-count", 0)
+            venue = (item.get("container-title") or [None])[0]
+            citation_count = item.get("is-referenced-by-count") or 0
 
-            abstract = item.get("abstract", "").replace("<jats:p>", "").replace("</jats:p>", "")
+            abstract = " ".join(re.sub(r"<[^>]+>", " ", item.get("abstract") or "").split())
 
             return RawPaper(
                 title=title,

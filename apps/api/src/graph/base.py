@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from contextlib import asynccontextmanager
 from typing import List, Optional, Dict, Any, Tuple
 from ..ontology.nodes import Node, NodeType
 from ..ontology.edges import Edge, EdgeType
@@ -82,3 +83,18 @@ class BaseGraphEngine(ABC):
     async def compute_metrics(self) -> Dict[str, Any]:
         """Compute PageRank, centrality, and community structure."""
         pass
+
+    @abstractmethod
+    async def delete_node(self, node_id: str) -> bool:
+        """Remove a node and every edge touching it. Returns False if it did not exist."""
+        pass
+
+    @abstractmethod
+    async def delete_edge(self, edge_id: str) -> bool:
+        """Remove a single edge. Returns False if it did not exist."""
+        pass
+
+    @asynccontextmanager
+    async def batch(self):
+        """Group many mutations; engines that buffer writes override this."""
+        yield self
